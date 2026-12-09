@@ -49,6 +49,7 @@ import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Companion.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.CoroutineScope
@@ -78,6 +79,10 @@ fun attemptAutoSignIn(
     onUnauthenticated: () -> Unit,
     scope: CoroutineScope
 ) {
+    if (FirebaseApp.getApps(context).isEmpty()) {
+        onUnauthenticated()
+        return
+    }
     if (Firebase.auth.currentUser != null) {
         onAuthSuccess()
         return
@@ -120,9 +125,13 @@ fun onGoogleSignInClicked(
     scope: CoroutineScope,
     onAuthCancelled: () -> Unit = {}
 ) {
+    if (FirebaseApp.getApps(context).isEmpty()) {
+        onAuthError("Firebase is not configured in this APK. Include app/google-services.json in your build (or set GOOGLE_SERVICES_JSON_BASE64 in GitHub Secrets) and rebuild.")
+        return
+    }
     val clientId = resolveDefaultWebClientId(context)
     if (clientId == null) {
-        onAuthError("Google Sign-In configuration missing: google-services.json not bundled in this build")
+        onAuthError("Google Sign-In configuration missing: google-services.json not bundled in this build.")
         return
     }
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
@@ -167,7 +176,7 @@ fun signOutStudyFlow(
             } catch (e: Exception) {
                 Log.w(AUTH_TAG, "Failed to clear credential state: ${e.message}")
             } finally {
-                Firebase.auth.signOut()
+                runCatching { Firebase.auth.signOut() }
                 onSignOutComplete()
             }
         }
@@ -276,8 +285,14 @@ fun StudyFlowAuthScreen(
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
+    val firebaseReady = remember(context) { FirebaseApp.getApps(context).isNotEmpty() }
     var isLoading by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var errorMessage by remember {
+        mutableStateOf(
+            if (firebaseReady) null
+            else "Firebase config missing in this APK. Add app/google-services.json (or GOOGLE_SERVICES_JSON_BASE64 in GitHub Secrets) and rebuild to enable Google Sign-In, Cloud Sync, and Gemini."
+        )
+    }
 
     // Silent auto-sign-in attempt on startup
     LaunchedEffect(Unit) {

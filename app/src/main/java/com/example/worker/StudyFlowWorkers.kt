@@ -11,6 +11,7 @@ import com.example.data.repository.DateUtils
 import com.example.data.repository.StudyFlowRepository
 import com.example.domain.SmartLecturePlannerEngine
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.auth
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
@@ -21,6 +22,7 @@ class MidnightPlanWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
+        if (FirebaseApp.getApps(applicationContext).isEmpty()) return Result.success()
         val uid = Firebase.auth.currentUser?.uid ?: return Result.success()
         val db = StudyFlowDatabase.getInstance(applicationContext)
         val repo = StudyFlowRepository(db, FirestoreCloudSyncManager(applicationContext, db))
@@ -68,6 +70,7 @@ class StudyReminderWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
+        if (FirebaseApp.getApps(applicationContext).isEmpty()) return Result.success()
         val uid = Firebase.auth.currentUser?.uid ?: return Result.success()
         val db = StudyFlowDatabase.getInstance(applicationContext)
         val activeSem = db.semesterDao().getActiveSemester(uid) ?: return Result.success()
@@ -189,6 +192,7 @@ class CloudSyncWorker(
     params: WorkerParameters
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
+        if (FirebaseApp.getApps(applicationContext).isEmpty()) return Result.success()
         if (Firebase.auth.currentUser == null) return Result.success()
         val db = StudyFlowDatabase.getInstance(applicationContext)
         val syncManager = FirestoreCloudSyncManager(applicationContext, db)

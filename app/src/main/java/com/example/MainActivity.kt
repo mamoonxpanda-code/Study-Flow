@@ -44,6 +44,7 @@ import com.example.ui.screens.*
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.StudyFlowViewModel
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -77,17 +78,25 @@ private val StudyFlowTabs = listOf(
 
 @Composable
 fun StudyFlowRoot() {
+    val context = LocalContext.current
+    val firebaseInitialized = remember(context) {
+        FirebaseApp.getApps(context).isNotEmpty()
+    }
     var showSplash by remember { mutableStateOf(true) }
     var currentUser by remember { mutableStateOf<com.google.firebase.auth.FirebaseUser?>(null) }
 
-    DisposableEffect(Unit) {
-        val auth = Firebase.auth
-        currentUser = auth.currentUser
-        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
-            currentUser = firebaseAuth.currentUser
+    DisposableEffect(firebaseInitialized) {
+        if (!firebaseInitialized) {
+            onDispose { }
+        } else {
+            val auth = Firebase.auth
+            currentUser = auth.currentUser
+            val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+                currentUser = firebaseAuth.currentUser
+            }
+            auth.addAuthStateListener(listener)
+            onDispose { auth.removeAuthStateListener(listener) }
         }
-        auth.addAuthStateListener(listener)
-        onDispose { auth.removeAuthStateListener(listener) }
     }
 
     StudyFlowTheme {
@@ -102,7 +111,11 @@ fun StudyFlowRoot() {
                 val user = currentUser
                 if (user == null) {
                     StudyFlowAuthScreen(
-                        onAuthSuccess = { currentUser = Firebase.auth.currentUser }
+                        onAuthSuccess = {
+                            if (FirebaseApp.getApps(context).isNotEmpty()) {
+                                currentUser = Firebase.auth.currentUser
+                            }
+                        }
                     )
                 } else {
                     val uid = user.uid
