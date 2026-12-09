@@ -20,8 +20,8 @@ import java.io.File
 
 data class StudyFlowUiState(
     val isLoading: Boolean = true,
-    val isSyncing: Boolean = false,
     val isGeneratingPlan: Boolean = false,
+    val isImportingBackup: Boolean = false,
     val userProfile: UserProfileEntity? = null,
     val semesters: List<SemesterEntity> = emptyList(),
     val activeSemester: SemesterEntity? = null,
@@ -101,10 +101,7 @@ data class StudyFlowUiState(
 class StudyFlowViewModel(
     private val repository: StudyFlowRepository,
     private val plannerEngine: SmartLecturePlannerEngine,
-    val currentUserId: String,
-    private val initialDisplayName: String,
-    private val initialEmail: String,
-    private val initialPhotoUrl: String
+    val currentUserId: String = StudyFlowRepository.LOCAL_USER_ID
 ) : ViewModel() {
 
     private val selectedSemesterOverride = MutableStateFlow<String?>(null)
@@ -112,8 +109,8 @@ class StudyFlowViewModel(
 
     private data class TransientFlags(
         val isInitializing: Boolean = true,
-        val isSyncing: Boolean = false,
         val isGeneratingPlan: Boolean = false,
+        val isImportingBackup: Boolean = false,
         val statusMessage: String? = null,
         val errorMessage: String? = null
     )
@@ -206,8 +203,8 @@ class StudyFlowViewModel(
         val activePlanIds = data.dailyPlans.map { it.id }.toSet()
         StudyFlowUiState(
             isLoading = flags.isInitializing,
-            isSyncing = flags.isSyncing,
             isGeneratingPlan = flags.isGeneratingPlan,
+            isImportingBackup = flags.isImportingBackup,
             userProfile = user,
             semesters = semesters,
             activeSemester = activeSem,
@@ -241,15 +238,9 @@ class StudyFlowViewModel(
     private fun initializeSession() {
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
-                val activeSem = repository.ensureInitialized(
-                    userId = currentUserId,
-                    displayName = initialDisplayName,
-                    email = initialEmail,
-                    photoUrl = initialPhotoUrl
-                )
+                val activeSem = repository.ensureInitialized(userId = currentUserId)
                 val user = repository.db.userProfileDao().getUser(currentUserId)
                 if (user != null) {
-                    // Recover missed midnight plan or rollover overdue tasks silently
                     plannerEngine.generateOrRecalculatePlan(
                         userId = currentUserId,
                         semester = activeSem,
@@ -261,8 +252,6 @@ class StudyFlowViewModel(
                 repository.recordTodayAnalyticsSnapshot(currentUserId, activeSem.id)
             }
             transientFlags.update { it.copy(isInitializing = false) }
-            // Non-blocking background cloud sync attempt when online
-            syncNow(silent = true)
         }
     }
 
@@ -276,6 +265,20 @@ class StudyFlowViewModel(
 
     private fun showError(msg: String) {
         transientFlags.update { it.copy(errorMessage = msg, statusMessage = null) }
+    }
+
+    // --- LOCAL PROFILE ---
+
+    fun updateLocalProfile(displayName: String, academicProgram: String) {
+        val user = uiState.value.userProfile ?: return
+        val cleanName = displayName.trim().ifBlank { "Scholar" }.take(60)
+        val cleanProgram = academicProgram.trim().ifBlank { "Offline Workspace" }.take(80)
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.updateUserProfile(
+                user.copy(displayName = cleanName, email = cleanProgram)
+            )
+            showStatus("Profile updated")
+        }
     }
 
     // --- SYLLABUS OPERATIONS ---
@@ -303,7 +306,7 @@ class StudyFlowViewModel(
                 colorHex = colorHex,
                 examDate = examDate.trim().take(20),
                 updatedAt = now,
-                synced = false
+                synced = true
             ) ?: SubjectEntity(
                 userId = currentUserId,
                 semesterId = sem.id,
@@ -314,7 +317,8 @@ class StudyFlowViewModel(
                 sortOrder = uiState.value.subjects.size,
                 examDate = examDate.trim().take(20),
                 createdAt = now,
-                updatedAt = now
+                updatedAt = now,
+                synced = true
             )
             repository.saveSubject(entity)
             showStatus(if (existing == null) "Subject added" else "Subject updated")
@@ -351,7 +355,7 @@ class StudyFlowViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val now = System.currentTimeMillis()
             val siblingCount = uiState.value.units.count { it.subjectId == subjectId }
-            val entity = existing?.copy(title = clean.take(160), updatedAt = now, synced = false)
+            val entity = existing?.copy(title = clean.take(160), updatedAt = now, synced = true)
                 ?: UnitEntity(
                     userId = currentUserId,
                     semesterId = sem.id,
@@ -359,7 +363,8 @@ class StudyFlowViewModel(
                     title = clean.take(160),
                     sortOrder = siblingCount,
                     createdAt = now,
-                    updatedAt = now
+                    updatedAt = now,
+                    synced = true
                 )
             repository.saveUnit(entity)
             showStatus(if (existing == null) "Unit added" else "Unit updated")
@@ -384,7 +389,7 @@ class StudyFlowViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val now = System.currentTimeMillis()
             val siblingCount = uiState.value.chapters.count { it.unitId == unitId }
-            val entity = existing?.copy(title = clean.take(180), updatedAt = now, synced = false)
+            val entity = existing?.copy(title = clean.take(180), updatedAt = now, synced = true)
                 ?: ChapterEntity(
                     userId = currentUserId,
                     semesterId = sem.id,
@@ -393,7 +398,8 @@ class StudyFlowViewModel(
                     title = clean.take(180),
                     sortOrder = siblingCount,
                     createdAt = now,
-                    updatedAt = now
+                    updatedAt = now,
+                    synced = true
                 )
             repository.saveChapter(entity)
             showStatus(if (existing == null) "Chapter added" else "Chapter updated")
@@ -431,7 +437,7 @@ class StudyFlowViewModel(
                 description = description.trim().take(1000),
                 durationLabel = durationLabel.trim().take(40),
                 updatedAt = now,
-                synced = false
+                synced = true
             ) ?: LectureEntity(
                 userId = currentUserId,
                 semesterId = sem.id,
@@ -444,7 +450,8 @@ class StudyFlowViewModel(
                 completed = false,
                 sortOrder = siblingCount,
                 createdAt = now,
-                updatedAt = now
+                updatedAt = now,
+                synced = true
             )
             repository.saveLecture(entity)
             recalculatePlanInternal(silent = true)
@@ -510,7 +517,8 @@ class StudyFlowViewModel(
                 colorHex = SubjectPalette[uiState.value.subjects.size % SubjectPalette.size],
                 sortOrder = uiState.value.subjects.size,
                 createdAt = now,
-                updatedAt = now
+                updatedAt = now,
+                synced = true
             )
             repository.saveSubject(subject)
 
@@ -523,7 +531,8 @@ class StudyFlowViewModel(
                     title = du.title.trim().ifBlank { "Unit ${uIdx + 1}" }.take(160),
                     sortOrder = uIdx,
                     createdAt = now,
-                    updatedAt = now
+                    updatedAt = now,
+                    synced = true
                 )
                 repository.saveUnit(unit)
                 du.chapters.forEachIndexed { cIdx, dc ->
@@ -535,7 +544,8 @@ class StudyFlowViewModel(
                         title = dc.title.trim().ifBlank { "Chapter ${cIdx + 1}" }.take(180),
                         sortOrder = cIdx,
                         createdAt = now,
-                        updatedAt = now
+                        updatedAt = now,
+                        synced = true
                     )
                     repository.saveChapter(chap)
                     dc.lectures.forEachIndexed { lIdx, title ->
@@ -551,7 +561,8 @@ class StudyFlowViewModel(
                                     title = cleanTitle.take(200),
                                     sortOrder = lIdx,
                                     createdAt = now,
-                                    updatedAt = now
+                                    updatedAt = now,
+                                    synced = true
                                 )
                             )
                             lectureCount++
@@ -705,7 +716,7 @@ class StudyFlowViewModel(
                 priority = priority.name,
                 subjectId = subjectId,
                 updatedAt = now,
-                synced = false
+                synced = true
             ) ?: TaskEntity(
                 userId = currentUserId,
                 semesterId = sem.id,
@@ -717,7 +728,8 @@ class StudyFlowViewModel(
                 priority = priority.name,
                 completed = false,
                 createdAt = now,
-                updatedAt = now
+                updatedAt = now,
+                synced = true
             )
             repository.saveTask(entity)
             showStatus(if (existing == null) "${taskType.label} created" else "${taskType.label} updated")
@@ -753,7 +765,7 @@ class StudyFlowViewModel(
                 scheduledDate = date,
                 notes = notes.trim().take(1000),
                 updatedAt = now,
-                synced = false
+                synced = true
             ) ?: run {
                 val targetLec = lecture ?: return@launch
                 RevisionEntity(
@@ -766,7 +778,8 @@ class StudyFlowViewModel(
                     notes = notes.trim().take(1000),
                     completed = false,
                     createdAt = now,
-                    updatedAt = now
+                    updatedAt = now,
+                    synced = true
                 )
             }
             repository.saveRevision(entity)
@@ -817,7 +830,7 @@ class StudyFlowViewModel(
                 chapterId = chapterId,
                 lectureId = lectureId,
                 updatedAt = now,
-                synced = false
+                synced = true
             ) ?: NoteEntity(
                 userId = currentUserId,
                 semesterId = sem.id,
@@ -827,7 +840,8 @@ class StudyFlowViewModel(
                 title = cleanTitle.take(200),
                 content = content.trim().take(10000),
                 createdAt = now,
-                updatedAt = now
+                updatedAt = now,
+                synced = true
             )
             repository.saveNote(entity)
             showStatus(if (existing == null) "Note saved" else "Note updated")
@@ -903,7 +917,7 @@ class StudyFlowViewModel(
         }
     }
 
-    // --- SETTINGS, NOTIFICATIONS, CLOUD SYNC, EXPORT ---
+    // --- SETTINGS, NOTIFICATIONS & LOCAL BACKUP/EXPORT ---
 
     fun updateThemeVariant(variant: StudyFlowThemeVariant) {
         val user = uiState.value.userProfile ?: return
@@ -916,38 +930,6 @@ class StudyFlowViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             repository.updateNotificationPrefs(updated)
             StudyFlowWorkScheduler.scheduleAll(context)
-        }
-    }
-
-    fun syncNow(silent: Boolean = false) {
-        viewModelScope.launch(Dispatchers.IO) {
-            if (!silent) transientFlags.update { it.copy(isSyncing = true) }
-            val result = repository.syncWithCloud()
-            if (!silent) {
-                transientFlags.update { it.copy(isSyncing = false) }
-                result.onSuccess { showStatus(it) }
-                    .onFailure { showError("Offline or sync failed: ${it.localizedMessage ?: "Check connection"}") }
-            }
-        }
-    }
-
-    fun manualCloudBackup(label: String = "Manual Backup • ${DateUtils.todayIso()}") {
-        viewModelScope.launch(Dispatchers.IO) {
-            transientFlags.update { it.copy(isSyncing = true) }
-            val result = repository.manualBackup(label)
-            transientFlags.update { it.copy(isSyncing = false) }
-            result.onSuccess { count -> showStatus("Cloud backup completed ($count records secured)") }
-                .onFailure { showError("Backup failed: ${it.localizedMessage ?: "Offline"}") }
-        }
-    }
-
-    fun manualCloudRestore() {
-        viewModelScope.launch(Dispatchers.IO) {
-            transientFlags.update { it.copy(isSyncing = true) }
-            val result = repository.manualRestore()
-            transientFlags.update { it.copy(isSyncing = false) }
-            result.onSuccess { count -> showStatus("Cloud restore completed ($count records synced)") }
-                .onFailure { showError("Restore failed: ${it.localizedMessage ?: "Offline"}") }
         }
     }
 
@@ -965,7 +947,7 @@ class StudyFlowViewModel(
                 )
             }
             val payload = AnalyticsReportPayload(
-                userName = state.userProfile?.displayName ?: "Student",
+                userName = state.userProfile?.displayName ?: "Scholar",
                 semesterName = state.viewingSemester?.name ?: "Current Semester",
                 generatedDate = DateUtils.todayIso(),
                 totalSubjects = state.totalSubjects,
@@ -986,8 +968,29 @@ class StudyFlowViewModel(
 
     suspend fun exportJsonBackup(context: Context): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
-            val json = repository.exportJson(currentUserId)
-            AnalyticsPdfExporter.writeJsonExportFile(context, json)
+            val (json, count) = repository.exportJson(currentUserId)
+            val file = AnalyticsPdfExporter.writeJsonExportFile(context, json)
+            showStatus("Exported local backup ($count records)")
+            file
+        }
+    }
+
+    fun importJsonBackup(context: Context, uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            transientFlags.update { it.copy(isImportingBackup = true) }
+            val result = runCatching {
+                val jsonText = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("Could not read selected backup file")
+                repository.importJson(currentUserId, jsonText).getOrThrow()
+            }
+            transientFlags.update { it.copy(isImportingBackup = false) }
+            result.onSuccess { count ->
+                selectedSemesterOverride.value = null
+                recalculatePlanInternal(silent = true)
+                showStatus("Restored $count records from local JSON backup")
+            }.onFailure { err ->
+                showError("Import failed: ${err.localizedMessage ?: "Invalid backup JSON"}")
+            }
         }
     }
 }

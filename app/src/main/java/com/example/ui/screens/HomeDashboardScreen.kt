@@ -2,14 +2,13 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import coil.compose.AsyncImage
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,6 +24,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.local.TaskEntity
 import com.example.data.repository.DateUtils
@@ -39,17 +39,16 @@ import java.util.Locale
 fun HomeDashboardScreen(
     state: StudyFlowUiState,
     onNavigateTab: (Int) -> Unit,
-    onOpenGemini: () -> Unit,
     onOpenRevisions: () -> Unit,
     onOpenAnalytics: () -> Unit,
+    onOpenNotes: () -> Unit,
+    onOpenSettings: () -> Unit,
     onToggleTask: (TaskEntity, Boolean) -> Unit,
     onGeneratePlan: () -> Unit,
-    onSyncNow: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val todayQuote = remember(state.todayIso) { MotivationalQuotes.quoteForToday(state.todayIso) }
 
-    // Build real 7-day weekly progress graph from snapshots + today's actual completions
     val weeklyPoints = remember(state.snapshots, state.completedLectures, state.todayIso) {
         val snapMap = state.snapshots.associateBy { it.snapshotDate }
         val dayFmt = SimpleDateFormat("EEE", Locale.US)
@@ -77,9 +76,9 @@ fun HomeDashboardScreen(
             .fillMaxSize()
             .testTag("home_dashboard_list"),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Header + Streak + Sync status
+        // Redesigned Studio Header
         item {
             StaggeredEntrance(0) {
                 Row(
@@ -88,28 +87,41 @@ fun HomeDashboardScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OfflineStatusPill(label = "OFFLINE")
+                            Text(
+                                text = state.viewingSemester?.name ?: "StudyFlow",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
                         Text(
-                            text = state.viewingSemester?.name ?: "StudyFlow",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = "Welcome, ${state.userProfile?.displayName?.substringBefore(" ") ?: "Scholar"}",
+                            text = "Hi, ${state.userProfile?.displayName?.substringBefore(" ") ?: "Scholar"}",
                             style = MaterialTheme.typography.headlineLarge,
                             color = MaterialTheme.colorScheme.onBackground,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        // Study Streak Badge
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Streak Flame Pill
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(16.dp),
                             color = AmberWarning.copy(alpha = 0.14f),
                             border = BorderStroke(1.dp, AmberWarning.copy(alpha = 0.45f))
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
@@ -127,23 +139,21 @@ fun HomeDashboardScreen(
                             }
                         }
 
-                        IconButton(
-                            onClick = onSyncNow,
+                        Surface(
+                            onClick = onOpenSettings,
+                            shape = CircleShape,
+                            color = LocalStudyFlowColors.current.cardSurface,
+                            border = BorderStroke(1.dp, LocalStudyFlowColors.current.cardBorder),
                             modifier = Modifier
                                 .size(48.dp)
-                                .testTag("home_sync_button")
+                                .testTag("home_settings_button")
                         ) {
-                            if (state.isSyncing) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    strokeWidth = 2.dp,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            } else {
+                            Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    Icons.Rounded.CloudSync,
-                                    contentDescription = "Sync cloud data",
-                                    tint = MaterialTheme.colorScheme.primary
+                                    Icons.Rounded.Tune,
+                                    contentDescription = "Open settings",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(21.dp)
                                 )
                             }
                         }
@@ -152,13 +162,13 @@ fun HomeDashboardScreen(
             }
         }
 
-        // Archived banner if viewing an archived semester
+        // Archived semester alert banner
         if (state.isViewingArchived) {
             item {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = AmberWarning.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, AmberWarning.copy(alpha = 0.4f)),
+                    shape = RoundedCornerShape(16.dp),
+                    color = AmberWarning.copy(alpha = 0.13f),
+                    border = BorderStroke(1.dp, AmberWarning.copy(alpha = 0.42f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -168,20 +178,21 @@ fun HomeDashboardScreen(
                         Icon(Icons.Rounded.Inventory2, contentDescription = null, tint = AmberWarning)
                         Spacer(Modifier.width(10.dp))
                         Text(
-                            text = "Viewing archived semester (${state.viewingSemester?.name}). Open Semester Manager in More to switch back.",
+                            text = "Viewing archived semester (${state.viewingSemester?.name}). Open Semester Manager in Studio to switch back.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = TextPrimary
+                            color = MaterialTheme.colorScheme.onBackground
                         )
                     }
                 }
             }
         }
 
-        // Hero Progress Ring Card with futuristic backdrop
+        // Hero Command Center Card
         item {
             StaggeredEntrance(1) {
                 StudyFlowGlassCard(
                     glowAccent = true,
+                    cornerRadius = 26.dp,
                     contentPadding = PaddingValues(0.dp)
                 ) {
                     Box(modifier = Modifier.fillMaxWidth()) {
@@ -191,57 +202,91 @@ fun HomeDashboardScreen(
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .matchParentSize()
-                                .alpha(0.18f)
+                                .alpha(0.14f)
                         )
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(18.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            AnimatedCircularProgressRing(
-                                progressPercent = state.todayProgressPercent,
-                                size = 136.dp,
-                                strokeWidth = 12.dp,
-                                centerLabel = if (state.todayPlannedLectures.isNotEmpty()) "Today" else "Overall"
-                            )
-                            Spacer(Modifier.width(18.dp))
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    text = "Today's Focus",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = TextPrimary
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AnimatedCircularProgressRing(
+                                    progressPercent = state.todayProgressPercent,
+                                    size = 132.dp,
+                                    strokeWidth = 12.dp,
+                                    centerLabel = if (state.todayPlannedLectures.isNotEmpty()) "Today" else "Syllabus"
                                 )
-                                val doneToday = state.todayPlannedLectures.count { it.completed }
-                                val totalToday = state.todayPlannedLectures.size
-                                Text(
-                                    text = if (totalToday > 0) {
-                                        "$doneToday of $totalToday planned lectures completed"
-                                    } else {
-                                        "${state.completedLectures} of ${state.totalLectures} syllabus lectures completed"
-                                    },
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = TextSecondary
-                                )
-                                AnimatedGlowProgressBar(
-                                    progress = state.overallProgressPercent / 100f,
-                                    height = 7.dp
-                                )
+                                Spacer(Modifier.width(16.dp))
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = "Daily Momentum",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = MaterialTheme.colorScheme.onBackground
+                                    )
+                                    val doneToday = state.todayPlannedLectures.count { it.completed }
+                                    val totalToday = state.todayPlannedLectures.size
+                                    Text(
+                                        text = if (totalToday > 0) {
+                                            "$doneToday of $totalToday planned lectures done today"
+                                        } else {
+                                            "${state.completedLectures} of ${state.totalLectures} syllabus lectures finished"
+                                        },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    FilledTonalButton(
+                                        onClick = {
+                                            onGeneratePlan()
+                                            onNavigateTab(2)
+                                        },
+                                        shape = RoundedCornerShape(14.dp),
+                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                        modifier = Modifier
+                                            .heightIn(min = 42.dp)
+                                            .testTag("home_open_plan_button")
+                                    ) {
+                                        Text(
+                                            text = if (totalToday > 0) "View Today's Plan" else "Generate Plan",
+                                            style = MaterialTheme.typography.labelLarge
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Icon(
+                                            Icons.AutoMirrored.Rounded.ArrowForward,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(
-                                        text = "Overall Syllabus",
+                                        text = "OVERALL SYLLABUS COMPLETION",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = TextMuted
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Text(
-                                        text = "${state.overallProgressPercent}%",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = ElectricBlueBright
+                                        text = "${state.overallProgressPercent}% (${state.completedLectures}/${state.totalLectures})",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFontFamily),
+                                        color = MaterialTheme.colorScheme.secondary
                                     )
                                 }
+                                AnimatedGlowProgressBar(
+                                    progress = state.overallProgressPercent / 100f,
+                                    height = 8.dp
+                                )
                             }
                         }
                     }
@@ -249,55 +294,64 @@ fun HomeDashboardScreen(
             }
         }
 
-        // Exam Countdown Card (ONLY shown when an exam date is entered)
+        // Exam Countdown Banner (only when user set an exam date)
         val examDays = state.examCountdownDays
         if (examDays != null) {
             item {
                 StaggeredEntrance(2) {
-                    StudyFlowGlassCard(
-                        glowAccent = true,
-                        modifier = Modifier.testTag("exam_countdown_card")
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = CoralDanger.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, CoralDanger.copy(alpha = 0.42f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("exam_countdown_card")
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
                                 Box(
                                     modifier = Modifier
                                         .size(44.dp)
-                                        .clip(CircleShape)
-                                        .background(CoralDanger.copy(alpha = 0.16f)),
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(CoralDanger.copy(alpha = 0.2f)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Rounded.Timer, contentDescription = "Exam countdown", tint = CoralDanger)
+                                    Icon(Icons.Rounded.Flag, contentDescription = "Exam countdown", tint = CoralDanger)
                                 }
                                 Spacer(Modifier.width(12.dp))
                                 Column {
                                     Text(
                                         text = state.userProfile?.examTitle?.ifBlank { "Upcoming Exam" } ?: "Upcoming Exam",
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = TextPrimary
+                                        color = MaterialTheme.colorScheme.onBackground
                                     )
                                     Text(
                                         text = DateUtils.shortLabel(state.effectiveExamDate),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = TextSecondary
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = CoralDanger.copy(alpha = 0.18f)
+                                color = CoralDanger.copy(alpha = 0.22f)
                             ) {
                                 Text(
                                     text = when {
-                                        examDays > 0 -> "$examDays days"
+                                        examDays > 0 -> "${examDays}d left"
                                         examDays == 0 -> "Today!"
-                                        else -> "Passed"
+                                        else -> "Done"
                                     },
-                                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = MonoFontFamily),
+                                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = MonoFontFamily),
                                     color = CoralDanger,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
@@ -308,92 +362,107 @@ fun HomeDashboardScreen(
             }
         }
 
-        // Quick Access Strip
+        // Bento Quick Actions Grid (2x2)
         item {
             StaggeredEntrance(2) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    item {
-                        QuickAccessChip(
-                            label = "Gemini AI",
-                            icon = Icons.Rounded.AutoAwesome,
-                            accent = ElectricBlueBright,
-                            testTag = "home_quick_gemini",
-                            onClick = onOpenGemini
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionHeader(title = "Quick Workspace")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        BentoActionTile(
+                            title = "Syllabus Tree",
+                            subtitle = "${state.totalSubjects} subjects • ${state.totalLectures} lectures",
+                            icon = Icons.Rounded.MenuBook,
+                            accent = MaterialTheme.colorScheme.primary,
+                            testTag = "home_quick_syllabus",
+                            onClick = { onNavigateTab(1) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        BentoActionTile(
+                            title = "Revisions",
+                            subtitle = "${state.pendingRevisions.size} due • ${state.completedRevisions.size} done",
+                            icon = Icons.Rounded.HistoryEdu,
+                            accent = IndigoAccent,
+                            testTag = "home_quick_revisions",
+                            onClick = onOpenRevisions,
+                            modifier = Modifier.weight(1f)
                         )
                     }
-                    item {
-                        QuickAccessChip("Syllabus", Icons.Rounded.MenuBook, ElectricBlue) { onNavigateTab(1) }
-                    }
-                    item {
-                        QuickAccessChip("Smart Plan", Icons.Rounded.AutoGraph, CyanPulse) { onGeneratePlan(); onNavigateTab(2) }
-                    }
-                    item {
-                        QuickAccessChip("Revisions (${state.pendingRevisions.size})", Icons.Rounded.HistoryEdu, IndigoAccent) { onOpenRevisions() }
-                    }
-                    item {
-                        QuickAccessChip("Analytics", Icons.Rounded.BarChart, EmeraldSuccess) { onOpenAnalytics() }
-                    }
-                    item {
-                        QuickAccessChip("Calendar", Icons.Rounded.CalendarMonth, AmberWarning) { onNavigateTab(3) }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        BentoActionTile(
+                            title = "Analytics",
+                            subtitle = "Reports & PDF export",
+                            icon = Icons.Rounded.BarChart,
+                            accent = MaterialTheme.colorScheme.secondary,
+                            testTag = "home_quick_analytics",
+                            onClick = onOpenAnalytics,
+                            modifier = Modifier.weight(1f)
+                        )
+                        BentoActionTile(
+                            title = "Notes Vault",
+                            subtitle = "${state.notes.size} notes • ${state.bookmarks.size} pins",
+                            icon = Icons.Rounded.Description,
+                            accent = AmberWarning,
+                            testTag = "home_quick_notes",
+                            onClick = onOpenNotes,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }
         }
 
-        // Compact Statistics Grid (Subjects, Units, Chapters, Total Lectures, Completed, Pending, Pending Revisions)
+        // Asymmetric Bento Syllabus Metrics
         item {
             StaggeredEntrance(3) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SectionHeader(title = "Syllabus Overview", actionLabel = "Open Syllabus", onAction = { onNavigateTab(1) })
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CompactStatCard("Subjects", state.totalSubjects, Icons.Rounded.Class, ElectricBlue, Modifier.weight(1f))
-                        CompactStatCard("Units", state.totalUnits, Icons.Rounded.FolderCopy, CyanPulse, Modifier.weight(1f))
-                        CompactStatCard("Chapters", state.totalChapters, Icons.Rounded.BookmarkBorder, IndigoAccent, Modifier.weight(1f))
+                    SectionHeader(title = "Progress Snapshot", actionLabel = "Manage", onAction = { onNavigateTab(1) })
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        BentoMetricCard(
+                            label = "Completed",
+                            value = state.completedLectures,
+                            icon = Icons.Rounded.CheckCircle,
+                            accent = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        BentoMetricCard(
+                            label = "Pending",
+                            value = state.pendingLectures,
+                            icon = Icons.Rounded.PendingActions,
+                            accent = AmberWarning,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CompactStatCard("Lectures", state.totalLectures, Icons.Rounded.PlayLesson, TextPrimary, Modifier.weight(1f))
-                        CompactStatCard("Completed", state.completedLectures, Icons.Rounded.CheckCircle, EmeraldSuccess, Modifier.weight(1f))
-                        CompactStatCard("Pending", state.pendingLectures, Icons.Rounded.PendingActions, AmberWarning, Modifier.weight(1f))
-                    }
-                    StudyFlowGlassCard(onClick = onOpenRevisions) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.EventRepeat, contentDescription = "Pending revisions", tint = IndigoAccent)
-                                Spacer(Modifier.width(10.dp))
-                                Column {
-                                    Text("Pending Revisions", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                                    Text(
-                                        text = if (state.pendingRevisions.isEmpty()) "All scheduled revisions complete" else "Tap to review your revision queue",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = TextSecondary
-                                    )
-                                }
-                            }
-                            AnimatedCounterText(
-                                targetValue = state.pendingRevisions.size,
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = IndigoAccent
-                            )
-                        }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        CompactChipMetric("Subjects", state.totalSubjects, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                        CompactChipMetric("Units", state.totalUnits, MaterialTheme.colorScheme.secondary, Modifier.weight(1f))
+                        CompactChipMetric("Chapters", state.totalChapters, IndigoAccent, Modifier.weight(1f))
                     }
                 }
             }
         }
 
-        // Weekly Progress Graph
+        // Weekly Activity Chart
         item {
             StaggeredEntrance(4) {
                 StudyFlowGlassCard {
-                    SectionHeader(title = "Weekly Activity", actionLabel = "Reports", onAction = onOpenAnalytics)
-                    Spacer(Modifier.height(6.dp))
+                    SectionHeader(title = "7-Day Momentum", actionLabel = "Analytics", onAction = onOpenAnalytics)
+                    Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Lectures completed per day (last 7 days)",
+                        text = "Lectures completed each day over the past week",
                         style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(14.dp))
                     AnimatedWeeklyProgressChart(points = weeklyPoints)
@@ -401,7 +470,7 @@ fun HomeDashboardScreen(
             }
         }
 
-        // Today's Tasks Section
+        // Today's Tasks
         item {
             StaggeredEntrance(5) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -409,12 +478,12 @@ fun HomeDashboardScreen(
                     if (state.todayTasks.isEmpty()) {
                         StudyFlowGlassCard {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.TaskAlt, contentDescription = null, tint = EmeraldSuccess)
+                                Icon(Icons.Rounded.TaskAlt, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
                                 Spacer(Modifier.width(12.dp))
                                 Text(
-                                    "No pending tasks due today. Stay focused on your planned lectures!",
+                                    "Clear task list for today. Focus on your planned lectures!",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = TextSecondary
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -432,11 +501,11 @@ fun HomeDashboardScreen(
                                     )
                                     Spacer(Modifier.width(8.dp))
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(task.title, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                                        Text(task.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onBackground)
                                         Text(
                                             text = "Due ${DateUtils.shortLabel(task.dueDate)}",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = TextSecondary
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                     PriorityBadge(task.priority)
@@ -448,7 +517,7 @@ fun HomeDashboardScreen(
             }
         }
 
-        // Upcoming Deadlines Section
+        // Upcoming Deadlines
         item {
             StaggeredEntrance(6) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -456,12 +525,12 @@ fun HomeDashboardScreen(
                     if (state.upcomingDeadlines.isEmpty()) {
                         StudyFlowGlassCard {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.EventAvailable, contentDescription = null, tint = ElectricBlue)
+                                Icon(Icons.Rounded.EventAvailable, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                 Spacer(Modifier.width(12.dp))
                                 Text(
-                                    "No upcoming deadlines scheduled. Add exams or assignment deadlines in Calendar.",
+                                    "No upcoming exams or deadlines yet. Add milestones in Calendar.",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = TextSecondary
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -475,21 +544,21 @@ fun HomeDashboardScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(deadline.title, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                                        Text(deadline.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onBackground)
                                         Text(
                                             text = "${deadline.taskType} • ${DateUtils.shortLabel(deadline.dueDate)}",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = TextSecondary
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
-                                        color = if (daysLeft <= 2) CoralDanger.copy(alpha = 0.18f) else ElectricBlue.copy(alpha = 0.16f)
+                                        color = if (daysLeft <= 2) CoralDanger.copy(alpha = 0.18f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
                                     ) {
                                         Text(
                                             text = if (daysLeft == 0) "Today" else "${daysLeft}d left",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = if (daysLeft <= 2) CoralDanger else ElectricBlueBright,
+                                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = MonoFontFamily),
+                                            color = if (daysLeft <= 2) CoralDanger else MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                         )
                                     }
@@ -501,29 +570,37 @@ fun HomeDashboardScreen(
             }
         }
 
-        // Daily Motivational Quote Card
+        // Daily Focus Quote
         item {
             StaggeredEntrance(7) {
                 StudyFlowGlassCard {
                     Row(verticalAlignment = Alignment.Top) {
-                        Icon(
-                            Icons.Rounded.FormatQuote,
-                            contentDescription = "Daily quote",
-                            tint = ElectricBlue,
-                            modifier = Modifier.size(26.dp)
-                        )
-                        Spacer(Modifier.width(10.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Rounded.FormatQuote,
+                                contentDescription = "Daily quote",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
                         Column {
                             Text(
                                 text = "DAILY FOCUS QUOTE",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = ElectricBlueBright
+                                color = MaterialTheme.colorScheme.secondary
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 text = "\"$todayQuote\"",
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                color = TextPrimary
+                                color = MaterialTheme.colorScheme.onBackground
                             )
                         }
                     }
@@ -531,12 +608,57 @@ fun HomeDashboardScreen(
             }
         }
 
-        item { Spacer(Modifier.height(24.dp)) }
+        item { Spacer(Modifier.height(18.dp)) }
     }
 }
 
 @Composable
-private fun CompactStatCard(
+private fun BentoActionTile(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    accent: Color,
+    testTag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    StudyFlowGlassCard(
+        onClick = onClick,
+        cornerRadius = 20.dp,
+        contentPadding = PaddingValues(14.dp),
+        modifier = modifier.testTag(testTag)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(accent.copy(alpha = 0.18f))
+                .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = title, tint = accent, modifier = Modifier.size(21.dp))
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun BentoMetricCard(
     label: String,
     value: Int,
     icon: ImageVector,
@@ -545,50 +667,68 @@ private fun CompactStatCard(
 ) {
     StudyFlowGlassCard(
         modifier = modifier,
-        cornerRadius = 16.dp,
-        contentPadding = PaddingValues(12.dp)
+        cornerRadius = 20.dp,
+        contentPadding = PaddingValues(14.dp)
     ) {
-        Icon(icon, contentDescription = label, tint = accent, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.height(8.dp))
-        AnimatedCounterText(
-            targetValue = value,
-            style = MaterialTheme.typography.headlineMedium,
-            color = TextPrimary
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = TextSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(4.dp))
+                AnimatedCounterText(
+                    targetValue = value,
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(accent.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = label, tint = accent, modifier = Modifier.size(22.dp))
+            }
+        }
     }
 }
 
 @Composable
-private fun QuickAccessChip(
+private fun CompactChipMetric(
     label: String,
-    icon: ImageVector,
+    value: Int,
     accent: Color,
-    testTag: String? = null,
-    onClick: () -> Unit
+    modifier: Modifier = Modifier
 ) {
     Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
         color = LocalStudyFlowColors.current.cardSurface,
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.42f)),
-        modifier = Modifier
-            .heightIn(min = 48.dp)
-            .let { if (testTag != null) it.testTag(testTag) else it }
+        border = BorderStroke(1.dp, LocalStudyFlowColors.current.cardBorder)
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(icon, contentDescription = label, tint = accent, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge, color = TextPrimary)
+            AnimatedCounterText(
+                targetValue = value,
+                style = MaterialTheme.typography.titleLarge,
+                color = accent
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
         }
     }
 }

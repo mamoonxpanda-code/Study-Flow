@@ -9,7 +9,10 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -20,39 +23,31 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.example.ai.configureAppCheck
 import com.example.data.local.StudyFlowDatabase
-import com.example.data.remote.FirestoreCloudSyncManager
 import com.example.data.repository.StudyFlowRepository
 import com.example.domain.SmartLecturePlannerEngine
-import com.example.ui.auth.StudyFlowAuthScreen
 import com.example.ui.auth.StudyFlowSplashScreen
-import com.example.ui.auth.signOutStudyFlow
 import com.example.ui.screens.*
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.StudyFlowViewModel
-import com.google.firebase.Firebase
-import com.google.firebase.FirebaseApp
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FirebaseFirestore
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        configureAppCheck(this, intent)
         enableEdgeToEdge()
         setContent {
             StudyFlowRoot()
@@ -69,107 +64,61 @@ private data class MainNavTab(
 )
 
 private val StudyFlowTabs = listOf(
-    MainNavTab(0, "Home", Icons.Rounded.Home, Icons.Outlined.Home, "nav_tab_home"),
+    MainNavTab(0, "Home", Icons.Rounded.SpaceDashboard, Icons.Outlined.SpaceDashboard, "nav_tab_home"),
     MainNavTab(1, "Syllabus", Icons.Rounded.MenuBook, Icons.Outlined.MenuBook, "nav_tab_syllabus"),
     MainNavTab(2, "Planner", Icons.Rounded.AutoGraph, Icons.Outlined.AutoGraph, "nav_tab_planner"),
     MainNavTab(3, "Calendar", Icons.Rounded.CalendarMonth, Icons.Outlined.CalendarMonth, "nav_tab_calendar"),
-    MainNavTab(4, "More", Icons.Rounded.GridView, Icons.Outlined.GridView, "nav_tab_more")
+    MainNavTab(4, "Studio", Icons.Rounded.Widgets, Icons.Outlined.Widgets, "nav_tab_more")
 )
 
 @Composable
 fun StudyFlowRoot() {
-    val context = LocalContext.current
-    val firebaseInitialized = remember(context) {
-        FirebaseApp.getApps(context).isNotEmpty()
-    }
     var showSplash by remember { mutableStateOf(true) }
-    var currentUser by remember { mutableStateOf<com.google.firebase.auth.FirebaseUser?>(null) }
-
-    DisposableEffect(firebaseInitialized) {
-        if (!firebaseInitialized) {
-            onDispose { }
-        } else {
-            val auth = Firebase.auth
-            currentUser = auth.currentUser
-            val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
-                currentUser = firebaseAuth.currentUser
-            }
-            auth.addAuthStateListener(listener)
-            onDispose { auth.removeAuthStateListener(listener) }
-        }
-    }
-
-    StudyFlowTheme {
-        Crossfade(
-            targetState = showSplash,
-            animationSpec = tween(420),
-            label = "splash_transition"
-        ) { splash ->
-            if (splash) {
-                StudyFlowSplashScreen(onFinished = { showSplash = false })
-            } else {
-                val user = currentUser
-                if (user == null) {
-                    StudyFlowAuthScreen(
-                        onAuthSuccess = {
-                            if (FirebaseApp.getApps(context).isNotEmpty()) {
-                                currentUser = Firebase.auth.currentUser
-                            }
-                        }
-                    )
-                } else {
-                    val uid = user.uid
-                    key(uid) {
-                        StudyFlowAuthenticatedShell(
-                            currentUserId = uid,
-                            displayName = user.displayName ?: "Scholar",
-                            email = user.email ?: "",
-                            photoUrl = user.photoUrl?.toString() ?: ""
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StudyFlowAuthenticatedShell(
-    currentUserId: String,
-    displayName: String,
-    email: String,
-    photoUrl: String
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
 
     val viewModel: StudyFlowViewModel = viewModel(
-        key = currentUserId,
+        key = StudyFlowRepository.LOCAL_USER_ID,
         factory = viewModelFactory {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY]) {
                     "APPLICATION_KEY missing from CreationExtras"
                 }
-                val databaseId = app.getString(R.string.firestore_database_id)
-                val firestore = FirebaseFirestore.getInstance(databaseId)
                 val localDb = StudyFlowDatabase.getInstance(app)
-                val syncManager = FirestoreCloudSyncManager(firestore, localDb)
-                val repo = StudyFlowRepository(localDb, syncManager)
+                val repo = StudyFlowRepository(localDb)
                 val planner = SmartLecturePlannerEngine(repo)
                 StudyFlowViewModel(
                     repository = repo,
                     plannerEngine = planner,
-                    currentUserId = currentUserId,
-                    initialDisplayName = displayName,
-                    initialEmail = email,
-                    initialPhotoUrl = photoUrl
+                    currentUserId = StudyFlowRepository.LOCAL_USER_ID
                 )
             }
         }
     )
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    StudyFlowTheme(variant = state.themeVariant) {
+        Crossfade(
+            targetState = showSplash,
+            animationSpec = tween(380),
+            label = "splash_transition"
+        ) { splash ->
+            if (splash) {
+                StudyFlowSplashScreen(onFinished = { showSplash = false })
+            } else {
+                StudyFlowOfflineShell(
+                    state = state,
+                    viewModel = viewModel
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudyFlowOfflineShell(
+    state: com.example.ui.viewmodel.StudyFlowUiState,
+    viewModel: StudyFlowViewModel
+) {
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(state.statusMessage, state.errorMessage) {
@@ -183,192 +132,101 @@ private fun StudyFlowAuthenticatedShell(
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var moreSubScreen by rememberSaveable { mutableStateOf(MoreDestination.HUB) }
 
-    StudyFlowTheme(variant = state.themeVariant) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-        ) {
-            val useNavRail = maxWidth >= 680.dp
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        val useNavRail = maxWidth >= 680.dp
 
-            // If inside a More sub-screen, show full sub-screen with smooth slide transition
-            if (selectedTab == 4 && moreSubScreen != MoreDestination.HUB) {
-                Scaffold(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    snackbarHost = { SnackbarHost(snackbarHostState) },
-                    contentWindowInsets = WindowInsets.safeDrawing
-                ) { innerPadding ->
-                    Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-                        AnimatedContent(
-                            targetState = moreSubScreen,
-                            transitionSpec = {
-                                (fadeIn(tween(220)) + slideInHorizontally { it / 8 }) togetherWith
-                                    (fadeOut(tween(180)) + slideOutHorizontally { -it / 8 })
-                            },
-                            label = "more_sub_transition"
-                        ) { dest ->
-                            when (dest) {
-                                MoreDestination.GEMINI_ASSISTANT -> GeminiAssistantScreen(
-                                    studyState = state,
-                                    onSaveNote = { title, content, subjectId ->
-                                        viewModel.saveNote(
-                                            existing = null,
-                                            title = title,
-                                            content = content,
-                                            subjectId = subjectId,
-                                            chapterId = "",
-                                            lectureId = ""
-                                        )
-                                    },
-                                    onBack = { moreSubScreen = MoreDestination.HUB }
-                                )
-                                MoreDestination.REVISIONS -> RevisionCenterScreen(
-                                    state = state,
-                                    viewModel = viewModel,
-                                    onBack = { moreSubScreen = MoreDestination.HUB }
-                                )
-                                MoreDestination.ANALYTICS -> StudyAnalyticsScreen(
-                                    state = state,
-                                    viewModel = viewModel,
-                                    onBack = { moreSubScreen = MoreDestination.HUB }
-                                )
-                                MoreDestination.NOTES -> NotesBookmarksScreen(
-                                    state = state,
-                                    viewModel = viewModel,
-                                    onBack = { moreSubScreen = MoreDestination.HUB }
-                                )
-                                MoreDestination.SEMESTERS -> SemesterManagerScreen(
-                                    state = state,
-                                    viewModel = viewModel,
-                                    onOpenAnalytics = { moreSubScreen = MoreDestination.ANALYTICS },
-                                    onBack = { moreSubScreen = MoreDestination.HUB }
-                                )
-                                MoreDestination.SETTINGS -> SettingsProfileScreen(
-                                    state = state,
-                                    viewModel = viewModel,
-                                    onSignOut = {
-                                        signOutStudyFlow(credentialManager, scope)
-                                    },
-                                    onBack = { moreSubScreen = MoreDestination.HUB }
-                                )
-                                MoreDestination.HUB -> Unit
-                            }
-                        }
-                    }
-                }
-            } else if (useNavRail) {
-                // Tablet / Foldable Adaptive NavigationRail layout
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                ) {
-                    NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        contentColor = TextPrimary
-                    ) {
-                        Spacer(Modifier.height(16.dp))
-                        StudyFlowTabs.forEach { tab ->
-                            val selected = selectedTab == tab.index
-                            NavigationRailItem(
-                                selected = selected,
-                                onClick = {
-                                    selectedTab = tab.index
-                                    if (tab.index == 4) moreSubScreen = MoreDestination.HUB
-                                },
-                                icon = {
-                                    Icon(
-                                        if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tab.label
-                                    )
-                                },
-                                label = { Text(tab.label) },
-                                modifier = Modifier.testTag(tab.testTag)
-                            )
-                        }
-                    }
-                    Scaffold(
-                        containerColor = MaterialTheme.colorScheme.background,
-                        snackbarHost = { SnackbarHost(snackbarHostState) },
-                        modifier = Modifier.weight(1f)
-                    ) { pad ->
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(pad)
-                                .widthIn(max = 760.dp)
-                                .align(Alignment.CenterVertically)
-                        ) {
-                            MainTabBody(
-                                selectedTab = selectedTab,
+        if (selectedTab == 4 && moreSubScreen != MoreDestination.HUB) {
+            Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
+                snackbarHost = { SnackbarHost(snackbarHostState) },
+                contentWindowInsets = WindowInsets.safeDrawing
+            ) { innerPadding ->
+                Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                    AnimatedContent(
+                        targetState = moreSubScreen,
+                        transitionSpec = {
+                            (fadeIn(tween(220)) + slideInHorizontally { it / 8 }) togetherWith
+                                (fadeOut(tween(180)) + slideOutHorizontally { -it / 8 })
+                        },
+                        label = "more_sub_transition"
+                    ) { dest ->
+                        when (dest) {
+                            MoreDestination.REVISIONS -> RevisionCenterScreen(
                                 state = state,
                                 viewModel = viewModel,
-                                onSelectTab = { selectedTab = it },
-                                onOpenMoreSub = { sub ->
-                                    selectedTab = 4
-                                    moreSubScreen = sub
-                                }
+                                onBack = { moreSubScreen = MoreDestination.HUB }
                             )
+                            MoreDestination.ANALYTICS -> StudyAnalyticsScreen(
+                                state = state,
+                                viewModel = viewModel,
+                                onBack = { moreSubScreen = MoreDestination.HUB }
+                            )
+                            MoreDestination.NOTES -> NotesBookmarksScreen(
+                                state = state,
+                                viewModel = viewModel,
+                                onBack = { moreSubScreen = MoreDestination.HUB }
+                            )
+                            MoreDestination.SEMESTERS -> SemesterManagerScreen(
+                                state = state,
+                                viewModel = viewModel,
+                                onOpenAnalytics = { moreSubScreen = MoreDestination.ANALYTICS },
+                                onBack = { moreSubScreen = MoreDestination.HUB }
+                            )
+                            MoreDestination.SETTINGS -> SettingsProfileScreen(
+                                state = state,
+                                viewModel = viewModel,
+                                onBack = { moreSubScreen = MoreDestination.HUB }
+                            )
+                            MoreDestination.HUB -> Unit
                         }
                     }
                 }
-            } else {
-                // Standard Mobile Bottom NavigationBar layout
+            }
+        } else if (useNavRail) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+            ) {
+                NavigationRail(
+                    containerColor = LocalStudyFlowColors.current.navDockSurface,
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                ) {
+                    Spacer(Modifier.height(16.dp))
+                    StudyFlowTabs.forEach { tab ->
+                        val selected = selectedTab == tab.index
+                        NavigationRailItem(
+                            selected = selected,
+                            onClick = {
+                                selectedTab = tab.index
+                                if (tab.index == 4) moreSubScreen = MoreDestination.HUB
+                            },
+                            icon = {
+                                Icon(
+                                    if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                    contentDescription = tab.label
+                                )
+                            },
+                            label = { Text(tab.label) },
+                            modifier = Modifier.testTag(tab.testTag)
+                        )
+                    }
+                }
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
                     snackbarHost = { SnackbarHost(snackbarHostState) },
-                    contentWindowInsets = WindowInsets.safeDrawing,
-                    bottomBar = {
-                        NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            tonalElevation = 8.dp
-                        ) {
-                            StudyFlowTabs.forEach { tab ->
-                                val selected = selectedTab == tab.index
-                                val iconScale by animateFloatAsState(
-                                    targetValue = if (selected) 1.14f else 1f,
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                                        stiffness = Spring.StiffnessMedium
-                                    ),
-                                    label = "nav_scale_${tab.index}"
-                                )
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = {
-                                        selectedTab = tab.index
-                                        if (tab.index == 4) moreSubScreen = MoreDestination.HUB
-                                    },
-                                    icon = {
-                                        Icon(
-                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                            contentDescription = tab.label,
-                                            modifier = Modifier.scale(iconScale)
-                                        )
-                                    },
-                                    label = {
-                                        Text(
-                                            text = tab.label,
-                                            style = MaterialTheme.typography.labelSmall
-                                        )
-                                    },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = ElectricBlueBright,
-                                        selectedTextColor = ElectricBlueBright,
-                                        indicatorColor = ElectricBlue.copy(alpha = 0.2f),
-                                        unselectedIconColor = TextSecondary,
-                                        unselectedTextColor = TextMuted
-                                    ),
-                                    modifier = Modifier.testTag(tab.testTag)
-                                )
-                            }
-                        }
-                    }
-                ) { innerPadding ->
+                    modifier = Modifier.weight(1f)
+                ) { pad ->
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(innerPadding)
+                            .padding(pad)
+                            .widthIn(max = 760.dp)
+                            .align(Alignment.CenterVertically)
                     ) {
                         MainTabBody(
                             selectedTab = selectedTab,
@@ -380,6 +238,142 @@ private fun StudyFlowAuthenticatedShell(
                                 moreSubScreen = sub
                             }
                         )
+                    }
+                }
+            }
+        } else {
+            Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
+                snackbarHost = { SnackbarHost(snackbarHostState) },
+                contentWindowInsets = WindowInsets.safeDrawing,
+                bottomBar = {
+                    FloatingCapsuleNavBar(
+                        selectedTab = selectedTab,
+                        onSelectTab = { idx ->
+                            selectedTab = idx
+                            if (idx == 4) moreSubScreen = MoreDestination.HUB
+                        }
+                    )
+                }
+            ) { innerPadding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                ) {
+                    MainTabBody(
+                        selectedTab = selectedTab,
+                        state = state,
+                        viewModel = viewModel,
+                        onSelectTab = { selectedTab = it },
+                        onOpenMoreSub = { sub ->
+                            selectedTab = 4
+                            moreSubScreen = sub
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FloatingCapsuleNavBar(
+    selectedTab: Int,
+    onSelectTab: (Int) -> Unit
+) {
+    val ext = LocalStudyFlowColors.current
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = ext.navDockSurface.copy(alpha = 0.96f),
+            border = BorderStroke(
+                width = 1.dp,
+                brush = Brush.horizontalGradient(
+                    listOf(
+                        primary.copy(alpha = 0.45f),
+                        ext.cardBorder,
+                        secondary.copy(alpha = 0.35f)
+                    )
+                )
+            ),
+            shadowElevation = 14.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 520.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StudyFlowTabs.forEach { tab ->
+                    val selected = selectedTab == tab.index
+                    val scale by animateFloatAsState(
+                        targetValue = if (selected) 1.06f else 1f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium
+                        ),
+                        label = "dock_scale_${tab.index}"
+                    )
+                    val bgBrush = if (selected) {
+                        Brush.horizontalGradient(
+                            listOf(primary.copy(alpha = 0.28f), secondary.copy(alpha = 0.16f))
+                        )
+                    } else {
+                        Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 52.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(bgBrush)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = ripple(color = primary.copy(alpha = 0.25f)),
+                                onClick = { onSelectTab(tab.index) }
+                            )
+                            .testTag(tab.testTag),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier
+                                .scale(scale)
+                                .padding(vertical = 4.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                contentDescription = tab.label,
+                                tint = if (selected) secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = tab.label,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                ),
+                                color = if (selected) MaterialTheme.colorScheme.onBackground else ext.textMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -408,12 +402,12 @@ private fun MainTabBody(
             0 -> HomeDashboardScreen(
                 state = state,
                 onNavigateTab = onSelectTab,
-                onOpenGemini = { onOpenMoreSub(MoreDestination.GEMINI_ASSISTANT) },
                 onOpenRevisions = { onOpenMoreSub(MoreDestination.REVISIONS) },
                 onOpenAnalytics = { onOpenMoreSub(MoreDestination.ANALYTICS) },
+                onOpenNotes = { onOpenMoreSub(MoreDestination.NOTES) },
+                onOpenSettings = { onOpenMoreSub(MoreDestination.SETTINGS) },
                 onToggleTask = { task, done -> viewModel.toggleTaskCompleted(task, done) },
-                onGeneratePlan = { viewModel.generateOrRecalculatePlan(true) },
-                onSyncNow = { viewModel.syncNow(silent = false) }
+                onGeneratePlan = { viewModel.generateOrRecalculatePlan(true) }
             )
             1 -> SyllabusScreen(state = state, viewModel = viewModel)
             2 -> PlannerScreen(state = state, viewModel = viewModel)

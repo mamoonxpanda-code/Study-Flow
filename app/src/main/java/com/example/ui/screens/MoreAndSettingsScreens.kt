@@ -8,28 +8,28 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import com.example.data.local.NotificationPreferenceEntity
 import com.example.data.local.StudyDaysMask
 import com.example.domain.AnalyticsPdfExporter
@@ -45,7 +45,6 @@ import java.util.Locale
 
 enum class MoreDestination {
     HUB,
-    GEMINI_ASSISTANT,
     REVISIONS,
     ANALYTICS,
     NOTES,
@@ -64,93 +63,166 @@ fun MoreHubScreen(
             .fillMaxSize()
             .testTag("more_hub_list"),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            StudyFlowGlassCard(glowAccent = true, onClick = { onNavigateSub(MoreDestination.SETTINGS) }) {
+            Text(
+                text = "Study Studio",
+                style = MaterialTheme.typography.headlineLarge,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Text(
+                text = "Offline tools, reports, notes & local backups",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        // Local Student Profile Banner
+        item {
+            StudyFlowGlassCard(
+                glowAccent = true,
+                onClick = { onNavigateSub(MoreDestination.SETTINGS) },
+                modifier = Modifier.testTag("more_profile_card")
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    ProfileAvatar(
-                        photoUrl = state.userProfile?.photoUrl ?: "",
-                        name = state.userProfile?.displayName ?: "S"
-                    )
+                    ScholarAvatarBadge(name = state.userProfile?.displayName ?: "S")
                     Spacer(Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = state.userProfile?.displayName ?: "StudyFlow Scholar",
+                            text = state.userProfile?.displayName ?: "Scholar",
                             style = MaterialTheme.typography.titleLarge,
-                            color = TextPrimary
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = state.userProfile?.email?.ifBlank { "Google Account Connected" } ?: "Google Account Connected",
+                            text = state.userProfile?.email?.ifBlank { "Offline Workspace" } ?: "Offline Workspace",
                             style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
+                        Spacer(Modifier.height(6.dp))
+                        OfflineStatusPill(label = "LOCAL DEVICE STORAGE")
                     }
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = TextSecondary)
+                    Icon(
+                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = "Edit profile & settings",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
+            }
+        }
+
+        // 2x2 Bento Studio Grid
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                StudioGridCard(
+                    icon = Icons.Rounded.HistoryEdu,
+                    accent = IndigoAccent,
+                    title = "Revision Center",
+                    subtitle = "${state.pendingRevisions.size} due • ${state.completedRevisions.size} done",
+                    testTag = "more_revisions_card",
+                    onClick = { onNavigateSub(MoreDestination.REVISIONS) },
+                    modifier = Modifier.weight(1f)
+                )
+                StudioGridCard(
+                    icon = Icons.Rounded.BarChart,
+                    accent = MaterialTheme.colorScheme.secondary,
+                    title = "Study Analytics",
+                    subtitle = "${state.overallProgressPercent}% done • PDF",
+                    testTag = "more_analytics_card",
+                    onClick = { onNavigateSub(MoreDestination.ANALYTICS) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                StudioGridCard(
+                    icon = Icons.Rounded.Description,
+                    accent = AmberWarning,
+                    title = "Notes Vault",
+                    subtitle = "${state.notes.size} notes • ${state.bookmarks.size} pins",
+                    testTag = "more_notes_card",
+                    onClick = { onNavigateSub(MoreDestination.NOTES) },
+                    modifier = Modifier.weight(1f)
+                )
+                StudioGridCard(
+                    icon = Icons.Rounded.School,
+                    accent = MaterialTheme.colorScheme.primary,
+                    title = "Semesters",
+                    subtitle = "${state.semesters.size} saved • Archive",
+                    testTag = "more_semesters_card",
+                    onClick = { onNavigateSub(MoreDestination.SEMESTERS) },
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
 
         item {
             MoreMenuItem(
-                icon = Icons.Rounded.AutoAwesome,
-                accent = ElectricBlueBright,
-                title = "Gemini Study Assistant",
-                subtitle = "Tutor chat, photo Q&A, study briefs & interactive quizzes",
-                testTag = "more_gemini_card",
-                onClick = { onNavigateSub(MoreDestination.GEMINI_ASSISTANT) }
-            )
-        }
-        item {
-            MoreMenuItem(
-                icon = Icons.Rounded.HistoryEdu,
-                accent = IndigoAccent,
-                title = "Revision Center",
-                subtitle = "${state.pendingRevisions.size} pending • ${state.completedRevisions.size} completed",
-                testTag = "more_revisions_card",
-                onClick = { onNavigateSub(MoreDestination.REVISIONS) }
-            )
-        }
-        item {
-            MoreMenuItem(
-                icon = Icons.Rounded.BarChart,
-                accent = EmeraldSuccess,
-                title = "Study Analytics",
-                subtitle = "Daily, weekly & monthly reports • PDF export",
-                testTag = "more_analytics_card",
-                onClick = { onNavigateSub(MoreDestination.ANALYTICS) }
-            )
-        }
-        item {
-            MoreMenuItem(
-                icon = Icons.Rounded.Description,
-                accent = CyanPulse,
-                title = "Notes & Bookmarks",
-                subtitle = "${state.notes.size} notes • ${state.bookmarks.size} bookmarked lectures",
-                testTag = "more_notes_card",
-                onClick = { onNavigateSub(MoreDestination.NOTES) }
-            )
-        }
-        item {
-            MoreMenuItem(
-                icon = Icons.Rounded.School,
-                accent = AmberWarning,
-                title = "Semester Manager",
-                subtitle = "${state.semesters.size} semester(s) • Archive & start fresh",
-                testTag = "more_semesters_card",
-                onClick = { onNavigateSub(MoreDestination.SEMESTERS) }
-            )
-        }
-        item {
-            MoreMenuItem(
-                icon = Icons.Rounded.Settings,
-                accent = ElectricBlue,
-                title = "Settings & Profile",
-                subtitle = "Theme, notifications, study days, cloud backup & export",
+                icon = Icons.Rounded.Tune,
+                accent = MaterialTheme.colorScheme.primary,
+                title = "Settings & Local Backups",
+                subtitle = "Themes, notifications, profile, JSON export & restore",
                 testTag = "more_settings_card",
                 onClick = { onNavigateSub(MoreDestination.SETTINGS) }
             )
         }
+    }
+}
+
+@Composable
+private fun StudioGridCard(
+    icon: ImageVector,
+    accent: Color,
+    title: String,
+    subtitle: String,
+    testTag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    StudyFlowGlassCard(
+        onClick = onClick,
+        cornerRadius = 22.dp,
+        contentPadding = PaddingValues(16.dp),
+        modifier = modifier.testTag(testTag)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(accent.copy(alpha = 0.17f))
+                .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = title, tint = accent, modifier = Modifier.size(24.dp))
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -179,39 +251,35 @@ private fun MoreMenuItem(
             }
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = TextSecondary)
+            Icon(
+                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
 
 @Composable
-private fun ProfileAvatar(photoUrl: String, name: String) {
-    if (photoUrl.isNotBlank()) {
-        AsyncImage(
-            model = photoUrl,
-            contentDescription = "Profile photo",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(54.dp)
-                .clip(CircleShape)
+private fun ScholarAvatarBadge(name: String) {
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
+    Box(
+        modifier = Modifier
+            .size(56.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Brush.linearGradient(listOf(primary.copy(alpha = 0.32f), secondary.copy(alpha = 0.24f))))
+            .border(1.2.dp, Brush.linearGradient(listOf(primary, secondary)), RoundedCornerShape(18.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = name.trim().take(1).uppercase().ifBlank { "S" },
+            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onBackground
         )
-    } else {
-        Box(
-            modifier = Modifier
-                .size(54.dp)
-                .clip(CircleShape)
-                .background(ElectricBlue.copy(alpha = 0.22f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = name.take(1).uppercase(),
-                style = MaterialTheme.typography.headlineMedium,
-                color = ElectricBlueBright
-            )
-        }
     }
 }
 
@@ -220,7 +288,6 @@ private fun ProfileAvatar(photoUrl: String, name: String) {
 fun SettingsProfileScreen(
     state: StudyFlowUiState,
     viewModel: StudyFlowViewModel,
-    onSignOut: () -> Unit,
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -235,8 +302,16 @@ fun SettingsProfileScreen(
         hasNotifPerm = granted
     }
 
+    val jsonImportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.importJsonBackup(context, uri)
+        }
+    }
+
+    var showProfileDialog by remember { mutableStateOf(false) }
     var showExamDialog by remember { mutableStateOf(false) }
-    var showLogoutDialog by remember { mutableStateOf(false) }
 
     val prefs = state.notificationPrefs ?: NotificationPreferenceEntity(userId = viewModel.currentUserId)
     val user = state.userProfile
@@ -264,33 +339,73 @@ fun SettingsProfileScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Google Account Card
+            // Editable Offline Scholar Profile Card
             item {
                 StudyFlowGlassCard(glowAccent = true) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ProfileAvatar(user?.photoUrl ?: "", user?.displayName ?: "S")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ScholarAvatarBadge(name = user?.displayName ?: "S")
                         Spacer(Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(user?.displayName ?: "Student", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
-                            Text(user?.email ?: "", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                            Spacer(Modifier.height(4.dp))
-                            Text("Google Account • Offline-First Sync Enabled", style = MaterialTheme.typography.labelSmall, color = EmeraldSuccess)
+                            Text(
+                                text = user?.displayName ?: "Scholar",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Text(
+                                text = user?.email?.ifBlank { "Offline Workspace" } ?: "Offline Workspace",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            OfflineStatusPill(label = "100% ON-DEVICE")
+                        }
+                        FilledTonalIconButton(
+                            onClick = { showProfileDialog = true },
+                            modifier = Modifier.testTag("edit_profile_button")
+                        ) {
+                            Icon(Icons.Rounded.Edit, contentDescription = "Edit local profile")
                         }
                     }
                 }
             }
 
-            // Theme Preferences
+            // Studio Theme Preferences
             item {
                 StudyFlowGlassCard {
-                    Text("Theme Preferences", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Studio Theme", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Switch between curated dark visual palettes",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         StudyFlowThemeVariant.entries.forEach { variant ->
+                            val swatchColor = when (variant) {
+                                StudyFlowThemeVariant.OBSIDIAN_PRISM -> PrismViolet
+                                StudyFlowThemeVariant.EMERALD_CARBON -> Color(0xFF10E8A8)
+                                StudyFlowThemeVariant.SOLAR_EMBER -> Color(0xFFFF9F43)
+                            }
                             FilterChip(
                                 selected = state.themeVariant == variant,
                                 onClick = { viewModel.updateThemeVariant(variant) },
-                                label = { Text(variant.label.substringBefore(" ")) }
+                                leadingIcon = {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(12.dp)
+                                            .clip(CircleShape)
+                                            .background(swatchColor)
+                                    )
+                                },
+                                label = { Text(variant.chipTitle) },
+                                modifier = Modifier.weight(1f)
                             )
                         }
                     }
@@ -300,38 +415,45 @@ fun SettingsProfileScreen(
             // Study Target, Weekly Study Days & Exam Countdown
             item {
                 StudyFlowGlassCard {
-                    Text("Study Schedule & Exam Countdown", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                    Text("Study Schedule & Exam Countdown", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
                     Spacer(Modifier.height(10.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Daily Lecture Target", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                        Text("Daily Lecture Target", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilledTonalIconButton(onClick = { viewModel.updateDailyTarget(dailyTarget - 1) }) {
                                 Icon(Icons.Rounded.Remove, contentDescription = "Decrease")
                             }
-                            Text("$dailyTarget", style = MaterialTheme.typography.titleLarge.copy(fontFamily = MonoFontFamily), color = ElectricBlueBright)
+                            Text(
+                                text = "$dailyTarget",
+                                style = MaterialTheme.typography.titleLarge.copy(fontFamily = MonoFontFamily),
+                                color = MaterialTheme.colorScheme.secondary
+                            )
                             FilledTonalIconButton(onClick = { viewModel.updateDailyTarget(dailyTarget + 1) }) {
                                 Icon(Icons.Rounded.Add, contentDescription = "Increase")
                             }
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         StudyDaysMask.orderedDays.forEach { (bit, label) ->
                             val enabled = (studyMask and bit) != 0
                             Surface(
                                 onClick = { viewModel.toggleStudyDay(bit) },
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (enabled) ElectricBlue.copy(alpha = 0.22f) else MidnightBlack.copy(alpha = 0.5f),
-                                border = BorderStroke(1.dp, if (enabled) ElectricBlue else LocalStudyFlowColors.current.cardBorder)
+                                color = if (enabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.24f) else MaterialTheme.colorScheme.background.copy(alpha = 0.6f),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (enabled) MaterialTheme.colorScheme.primary else LocalStudyFlowColors.current.cardBorder
+                                )
                             ) {
                                 Text(
                                     label,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (enabled) ElectricBlueBright else TextMuted,
+                                    color = if (enabled) MaterialTheme.colorScheme.onBackground else LocalStudyFlowColors.current.textMuted,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
                                 )
                             }
@@ -340,9 +462,12 @@ fun SettingsProfileScreen(
                     Spacer(Modifier.height(12.dp))
                     OutlinedButton(
                         onClick = { showExamDialog = true },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                     ) {
-                        Icon(Icons.Rounded.Timer, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Flag, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
                             if (state.effectiveExamDate.isBlank()) "Set Exam Countdown Date"
@@ -352,7 +477,7 @@ fun SettingsProfileScreen(
                 }
             }
 
-            // Notification Preferences (all 6 types + runtime permission)
+            // Local Offline Notifications & Reminders
             item {
                 StudyFlowGlassCard {
                     Row(
@@ -360,7 +485,7 @@ fun SettingsProfileScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Notifications & Reminders", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                        Text("Offline Notifications", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
                         if (!hasNotifPerm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             FilledTonalButton(
                                 onClick = { notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
@@ -370,7 +495,7 @@ fun SettingsProfileScreen(
                     Spacer(Modifier.height(8.dp))
                     NotificationToggleRow(
                         title = "Midnight Daily Lecture Plan",
-                        subtitle = "Generates next day's plan at 12:00 AM (with offline fallback)",
+                        subtitle = "Generates next day's plan locally at 12:00 AM",
                         checked = prefs.dailyPlanEnabled,
                         onCheckedChange = { viewModel.updateNotificationPrefs(context, prefs.copy(dailyPlanEnabled = it)) }
                     )
@@ -407,43 +532,19 @@ fun SettingsProfileScreen(
                 }
             }
 
-            // Cloud Sync, Manual Backup, Restore & Data Export
+            // Local JSON Backup & Restore (100% Offline)
             item {
                 StudyFlowGlassCard {
-                    Text("Cloud Sync, Backup & Export", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                    Spacer(Modifier.height(10.dp))
+                    Text("Local Backup & Restore", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Export all semesters, lectures, notes, and plans to a JSON file or restore anytime without internet.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
-                            onClick = { viewModel.syncNow(silent = false) },
-                            enabled = !state.isSyncing,
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("settings_sync_button")
-                        ) {
-                            Icon(Icons.Rounded.CloudSync, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Sync Now")
-                        }
-                        FilledTonalButton(
-                            onClick = { viewModel.manualCloudBackup() },
-                            enabled = !state.isSyncing,
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("settings_backup_button")
-                        ) {
-                            Icon(Icons.Rounded.Backup, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Backup")
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(
-                            onClick = { viewModel.manualCloudRestore() },
-                            enabled = !state.isSyncing,
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("settings_restore_button")
-                        ) {
-                            Icon(Icons.Rounded.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Restore")
-                        }
-                        OutlinedButton(
                             onClick = {
                                 scope.launch {
                                     viewModel.exportJsonBackup(context).onSuccess { file ->
@@ -454,28 +555,51 @@ fun SettingsProfileScreen(
                                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                         }
                                         runCatching {
-                                            context.startActivity(Intent.createChooser(intent, "Export StudyFlow Data JSON"))
+                                            context.startActivity(Intent.createChooser(intent, "Save StudyFlow Backup JSON"))
                                         }
                                     }
                                 }
                             },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("settings_export_json_button")
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("settings_export_json_button")
                         ) {
                             Icon(Icons.Rounded.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Export JSON")
                         }
+                        FilledTonalButton(
+                            onClick = {
+                                jsonImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                            },
+                            enabled = !state.isImportingBackup,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("settings_import_json_button")
+                        ) {
+                            if (state.isImportingBackup) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(Icons.Rounded.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                            }
+                            Spacer(Modifier.width(6.dp))
+                            Text("Restore JSON")
+                        }
                     }
 
                     if (state.backups.isNotEmpty()) {
                         Spacer(Modifier.height(12.dp))
-                        Text("Recent Cloud Backups", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                        Text("Backup Activity", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         val fmt = remember { SimpleDateFormat("MMM d, HH:mm", Locale.US) }
-                        state.backups.take(3).forEach { b ->
+                        state.backups.take(4).forEach { b ->
                             Text(
                                 "• ${b.label} (${b.recordCount} records) — ${fmt.format(Date(b.backupAt))}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = TextMuted,
+                                color = LocalStudyFlowColors.current.textMuted,
                                 modifier = Modifier.padding(top = 4.dp)
                             )
                         }
@@ -483,33 +607,55 @@ fun SettingsProfileScreen(
                 }
             }
 
-            // App Information & Logout
+            // About StudyFlow Offline Edition
             item {
                 StudyFlowGlassCard {
-                    Text("About StudyFlow", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                    Spacer(Modifier.height(4.dp))
+                    Text("About StudyFlow", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+                    Spacer(Modifier.height(6.dp))
                     Text(
-                        "StudyFlow v1.0 • Plan Smart. Study Better.\nOffline-first architecture with Room + Cloud Firestore and Gemini Study Assistant powered by Firebase AI Logic.",
+                        "StudyFlow v1.0 • Plan Smart. Study Better.\n100% Offline Android Edition powered by on-device Room SQLite, WorkManager reminders, local PDF syllabus import, and JSON backups. Zero accounts or internet required.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(Modifier.height(14.dp))
-                    Button(
-                        onClick = { showLogoutDialog = true },
-                        colors = ButtonDefaults.buttonColors(containerColor = CoralDanger, contentColor = Color.White),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("logout_button")
-                    ) {
-                        Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Log Out")
-                    }
                 }
             }
         }
+    }
+
+    if (showProfileDialog) {
+        var nameInput by remember { mutableStateOf(user?.displayName ?: "Scholar") }
+        var programInput by remember { mutableStateOf(user?.email ?: "Offline Workspace") }
+        AlertDialog(
+            onDismissRequest = { showProfileDialog = false },
+            title = { Text("Edit Local Profile") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = nameInput,
+                        onValueChange = { nameInput = it },
+                        label = { Text("Your Name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = programInput,
+                        onValueChange = { programInput = it },
+                        label = { Text("Course / Major (optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    viewModel.updateLocalProfile(nameInput, programInput)
+                    showProfileDialog = false
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showProfileDialog = false }) { Text("Cancel") }
+            }
+        )
     }
 
     if (showExamDialog) {
@@ -523,7 +669,7 @@ fun SettingsProfileScreen(
                     Text(
                         "Leave date empty to hide the exam countdown from your Home dashboard.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     OutlinedTextField(
                         value = title,
@@ -555,24 +701,6 @@ fun SettingsProfileScreen(
             }
         )
     }
-
-    if (showLogoutDialog) {
-        AlertDialog(
-            onDismissRequest = { showLogoutDialog = false },
-            title = { Text("Log Out of StudyFlow?") },
-            text = { Text("Your local data stays safely stored and your cloud data remains synced to your Google account.") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showLogoutDialog = false
-                        onSignOut()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = CoralDanger)
-                ) { Text("Log Out") }
-            },
-            dismissButton = { TextButton(onClick = { showLogoutDialog = false }) { Text("Cancel") } }
-        )
-    }
 }
 
 @Composable
@@ -590,8 +718,8 @@ private fun NotificationToggleRow(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onBackground)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }

@@ -6,8 +6,8 @@
     <string name="nav_planner">Planner</string>
     <string name="nav_calendar">Calendar</string>
     <string name="nav_more">More</string>
-    <string name="sign_in_with_google">Sign in with Google</string>
-    <string name="auth_subtitle">Offline-first syllabus planning, smart daily targets, and seamless cloud sync across your study semesters.</string>
+    <string name="offline_badge_label">100% Offline</string>
+    <string name="offline_subtitle">Private, fast, on-device syllabus planning, smart daily targets, and local backups.</string>
     <string name="channel_daily_plan_name">Daily Study Plan</string>
     <string name="channel_daily_plan_desc">Midnight daily lecture plan generation alerts.</string>
     <string name="channel_reminders_name">Study Reminders</string>

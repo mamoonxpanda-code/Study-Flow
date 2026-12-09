@@ -49,20 +49,57 @@ fun rememberReducedMotion(): Boolean {
 }
 
 @Composable
+fun OfflineStatusPill(
+    modifier: Modifier = Modifier,
+    label: String = "OFFLINE"
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(50),
+        color = CyberMint.copy(alpha = 0.13f),
+        border = BorderStroke(1.dp, CyberMint.copy(alpha = 0.42f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(CyberMint)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = MonoFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp
+                ),
+                color = CyberMint
+            )
+        }
+    }
+}
+
+@Composable
 fun StudyFlowGlassCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     glowAccent: Boolean = false,
-    cornerRadius: Dp = 20.dp,
+    cornerRadius: Dp = 22.dp,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
     val ext = LocalStudyFlowColors.current
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val reducedMotion = rememberReducedMotion()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && onClick != null && !reducedMotion) 0.985f else 1f,
+        targetValue = if (isPressed && onClick != null && !reducedMotion) 0.982f else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "card_press_scale"
     )
@@ -70,16 +107,16 @@ fun StudyFlowGlassCard(
     val borderBrush = if (glowAccent) {
         Brush.linearGradient(
             colors = listOf(
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
-                CyanPulse.copy(alpha = 0.3f),
-                ext.cardBorder.copy(alpha = 0.45f)
+                primary.copy(alpha = 0.72f),
+                secondary.copy(alpha = 0.42f),
+                ext.cardBorder.copy(alpha = 0.35f)
             )
         )
     } else {
         Brush.linearGradient(
             colors = listOf(
-                ext.cardBorder.copy(alpha = 0.85f),
-                ext.cardBorder.copy(alpha = 0.35f)
+                ext.cardBorder.copy(alpha = 0.9f),
+                ext.cardBorder.copy(alpha = 0.28f)
             )
         )
     }
@@ -93,25 +130,35 @@ fun StudyFlowGlassCard(
                 if (onClick != null) {
                     Modifier.clickable(
                         interactionSource = interactionSource,
-                        indication = ripple(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                        indication = ripple(color = primary.copy(alpha = 0.25f)),
                         onClick = onClick
                     )
                 } else Modifier
             ),
         shape = shape,
         color = ext.cardSurface,
-        border = BorderStroke(1.dp, borderBrush),
-        tonalElevation = if (glowAccent) 6.dp else 2.dp
+        border = BorderStroke(if (glowAccent) 1.2.dp else 1.dp, borderBrush),
+        tonalElevation = if (glowAccent) 8.dp else 2.dp
     ) {
         Column(
             modifier = Modifier
                 .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = if (glowAccent) 0.05f else 0.025f),
-                            Color.Transparent
+                    if (glowAccent) {
+                        Brush.linearGradient(
+                            colors = listOf(
+                                primary.copy(alpha = 0.14f),
+                                secondary.copy(alpha = 0.04f),
+                                Color.Transparent
+                            )
                         )
-                    )
+                    } else {
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.035f),
+                                Color.Transparent
+                            )
+                        )
+                    }
                 )
                 .padding(contentPadding),
             content = content
@@ -123,7 +170,7 @@ fun StudyFlowGlassCard(
 fun AnimatedCircularProgressRing(
     progressPercent: Int,
     modifier: Modifier = Modifier,
-    size: Dp = 148.dp,
+    size: Dp = 144.dp,
     strokeWidth: Dp = 13.dp,
     centerLabel: String = "Today"
 ) {
@@ -147,7 +194,9 @@ fun AnimatedCircularProgressRing(
     )
 
     val primary = MaterialTheme.colorScheme.primary
-    val trackColor = LocalStudyFlowColors.current.cardBorder.copy(alpha = 0.5f)
+    val secondary = MaterialTheme.colorScheme.secondary
+    val tertiary = MaterialTheme.colorScheme.tertiary
+    val trackColor = LocalStudyFlowColors.current.cardBorder.copy(alpha = 0.55f)
 
     Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -156,13 +205,20 @@ fun AnimatedCircularProgressRing(
             val arcSize = Size(this.size.width - inset * 2, this.size.height - inset * 2)
             val topLeft = Offset(inset, inset)
 
-            // Subtle radial neon glow behind the ring
+            // Ambient prism glow
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(primary.copy(alpha = 0.22f), Color.Transparent),
+                    colors = listOf(primary.copy(alpha = 0.28f), secondary.copy(alpha = 0.08f), Color.Transparent),
                     center = center,
-                    radius = this.size.minDimension * 0.56f
+                    radius = this.size.minDimension * 0.55f
                 )
+            )
+
+            // Inner decorative orbit ring
+            drawCircle(
+                color = trackColor.copy(alpha = 0.32f),
+                radius = (this.size.minDimension - inset * 2 - strokePx * 1.9f) / 2f,
+                style = Stroke(width = 1.2.dp.toPx())
             )
 
             // Background Track
@@ -176,22 +232,22 @@ fun AnimatedCircularProgressRing(
                 style = Stroke(width = strokePx, cap = StrokeCap.Round)
             )
 
-            // Soft outer glow arc
             if (animatedFraction > 0.01f) {
+                // Soft outer neon halo
                 drawArc(
-                    color = primary.copy(alpha = 0.25f),
+                    color = primary.copy(alpha = 0.28f),
                     startAngle = -90f,
                     sweepAngle = animatedFraction * 360f,
                     useCenter = false,
                     topLeft = topLeft,
                     size = arcSize,
-                    style = Stroke(width = strokePx + 8.dp.toPx(), cap = StrokeCap.Round)
+                    style = Stroke(width = strokePx + 9.dp.toPx(), cap = StrokeCap.Round)
                 )
 
-                // Active Electric Blue -> Cyan Arc
+                // Active Prism Gradient Arc
                 drawArc(
                     brush = Brush.sweepGradient(
-                        colors = listOf(primary, CyanPulse, ElectricBlueBright, primary)
+                        colors = listOf(primary, secondary, tertiary, primary)
                     ),
                     startAngle = -90f,
                     sweepAngle = animatedFraction * 360f,
@@ -208,13 +264,14 @@ fun AnimatedCircularProgressRing(
                 text = "$animatedNumber%",
                 style = MaterialTheme.typography.displayMedium.copy(
                     fontFamily = MonoFontFamily,
-                    fontSize = 30.sp
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold
                 ),
                 color = MaterialTheme.colorScheme.onBackground
             )
             Text(
-                text = centerLabel,
-                style = MaterialTheme.typography.labelMedium,
+                text = centerLabel.uppercase(),
+                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -260,6 +317,7 @@ fun AnimatedGlowProgressBar(
         ),
         label = "bar_progress"
     )
+    val secondary = MaterialTheme.colorScheme.secondary
     val track = LocalStudyFlowColors.current.cardBorder.copy(alpha = 0.55f)
     Canvas(
         modifier = modifier
@@ -275,7 +333,7 @@ fun AnimatedGlowProgressBar(
             val fillWidth = (size.width * animated).coerceAtLeast(size.height)
             drawRoundRect(
                 brush = Brush.horizontalGradient(
-                    colors = listOf(accentColor, CyanPulse)
+                    colors = listOf(accentColor, secondary)
                 ),
                 size = Size(fillWidth, size.height),
                 cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
@@ -294,7 +352,7 @@ data class WeeklyBarPoint(
 fun AnimatedWeeklyProgressChart(
     points: List<WeeklyBarPoint>,
     modifier: Modifier = Modifier,
-    barHeight: Dp = 128.dp
+    barHeight: Dp = 122.dp
 ) {
     val reducedMotion = rememberReducedMotion()
     var reveal by remember { mutableStateOf(reducedMotion) }
@@ -302,19 +360,20 @@ fun AnimatedWeeklyProgressChart(
 
     val maxVal = (points.maxOfOrNull { it.value } ?: 1).coerceAtLeast(4)
     val primary = MaterialTheme.colorScheme.primary
-    val track = LocalStudyFlowColors.current.cardBorder.copy(alpha = 0.35f)
+    val secondary = MaterialTheme.colorScheme.secondary
+    val track = LocalStudyFlowColors.current.cardBorder.copy(alpha = 0.38f)
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(barHeight + 36.dp),
+            .height(barHeight + 42.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Bottom
     ) {
         points.forEachIndexed { idx, pt ->
-            val ratio = (pt.value.toFloat() / maxVal.toFloat()).coerceIn(0.06f, 1f)
+            val ratio = (pt.value.toFloat() / maxVal.toFloat()).coerceIn(0.08f, 1f)
             val animRatio by animateFloatAsState(
-                targetValue = if (reveal) ratio else 0.05f,
+                targetValue = if (reveal) ratio else 0.06f,
                 animationSpec = if (reducedMotion) snap() else tween(
                     durationMillis = 520,
                     delayMillis = idx * 45,
@@ -322,21 +381,25 @@ fun AnimatedWeeklyProgressChart(
                 ),
                 label = "bar_$idx"
             )
+            val isToday = idx == points.lastIndex
             Column(
                 modifier = Modifier.weight(1f),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = if (pt.value > 0) "${pt.value}" else "0",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (pt.value > 0) ElectricBlueBright else MaterialTheme.colorScheme.onSurfaceVariant
+                    text = "${pt.value}",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = MonoFontFamily,
+                        fontWeight = if (pt.value > 0) FontWeight.Bold else FontWeight.Normal
+                    ),
+                    color = if (pt.value > 0) secondary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
                 Box(
                     modifier = Modifier
-                        .width(18.dp)
+                        .width(22.dp)
                         .height(barHeight)
-                        .clip(RoundedCornerShape(9.dp))
+                        .clip(RoundedCornerShape(11.dp))
                         .background(track),
                     contentAlignment = Alignment.BottomCenter
                 ) {
@@ -344,21 +407,23 @@ fun AnimatedWeeklyProgressChart(
                         modifier = Modifier
                             .fillMaxWidth()
                             .fillMaxHeight(animRatio)
-                            .clip(RoundedCornerShape(9.dp))
+                            .clip(RoundedCornerShape(11.dp))
                             .background(
                                 if (pt.value > 0) {
-                                    Brush.verticalGradient(listOf(CyanPulse, primary))
+                                    Brush.verticalGradient(listOf(secondary, primary))
                                 } else {
                                     Brush.verticalGradient(listOf(track, track))
                                 }
                             )
                     )
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(7.dp))
                 Text(
                     text = pt.dayLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal
+                    ),
+                    color = if (isToday) primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1
                 )
             }
@@ -375,7 +440,7 @@ fun AnimatedLectureCheckbox(
 ) {
     val reducedMotion = rememberReducedMotion()
     val scale by animateFloatAsState(
-        targetValue = if (checked) 1.06f else 1f,
+        targetValue = if (checked) 1.08f else 1f,
         animationSpec = if (reducedMotion) snap() else spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium
@@ -383,12 +448,12 @@ fun AnimatedLectureCheckbox(
         label = "check_scale"
     )
     val bgColor by animateColorAsState(
-        targetValue = if (checked) MaterialTheme.colorScheme.primary else Color.Transparent,
+        targetValue = if (checked) MaterialTheme.colorScheme.secondary else Color.Transparent,
         animationSpec = tween(200),
         label = "check_bg"
     )
     val borderColor by animateColorAsState(
-        targetValue = if (checked) CyanPulse else LocalStudyFlowColors.current.cardBorder,
+        targetValue = if (checked) MaterialTheme.colorScheme.secondary else LocalStudyFlowColors.current.cardBorder,
         animationSpec = tween(200),
         label = "check_border"
     )
@@ -405,9 +470,9 @@ fun AnimatedLectureCheckbox(
             modifier = Modifier
                 .size(26.dp)
                 .scale(scale)
-                .clip(CircleShape)
+                .clip(RoundedCornerShape(9.dp))
                 .background(bgColor)
-                .border(2.dp, borderColor, CircleShape),
+                .border(2.dp, borderColor, RoundedCornerShape(9.dp)),
             contentAlignment = Alignment.Center
         ) {
             AnimatedVisibility(
@@ -418,7 +483,7 @@ fun AnimatedLectureCheckbox(
                 Icon(
                     imageVector = Icons.Rounded.Check,
                     contentDescription = if (checked) "Completed" else "Pending",
-                    tint = Color(0xFF001426),
+                    tint = Color(0xFF002018),
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -435,14 +500,14 @@ fun StaggeredEntrance(
     var visible by remember { mutableStateOf(reducedMotion) }
     LaunchedEffect(Unit) {
         if (!reducedMotion) {
-            delay((index.coerceAtMost(8) * 35L))
+            delay((index.coerceAtMost(8) * 30L))
             visible = true
         }
     }
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(260)) + slideInVertically(
-            initialOffsetY = { it / 6 },
+        enter = fadeIn(tween(240)) + slideInVertically(
+            initialOffsetY = { it / 7 },
             animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
         )
     ) {
@@ -482,9 +547,9 @@ fun StudyFlowEmptyState(
                 modifier = Modifier
                     .offset(y = if (reducedMotion) 0.dp else offsetY.dp)
                     .size(64.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
-                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f), CircleShape),
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), RoundedCornerShape(20.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -531,15 +596,15 @@ fun PriorityBadge(priority: String, modifier: Modifier = Modifier) {
     }
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(8.dp),
-        color = color.copy(alpha = 0.16f),
+        shape = RoundedCornerShape(50),
+        color = color.copy(alpha = 0.15f),
         border = BorderStroke(1.dp, color.copy(alpha = 0.45f))
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFontFamily),
             color = color,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
         )
     }
 }
@@ -568,14 +633,14 @@ fun SectionHeader(
                 Text(
                     text = actionLabel,
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.secondary
                 )
             }
         }
     }
 }
 
-fun parseColorSafe(hex: String, fallback: Color = ElectricBlue): Color {
+fun parseColorSafe(hex: String, fallback: Color = PrismViolet): Color {
     return runCatching {
         Color(android.graphics.Color.parseColor(hex))
     }.getOrDefault(fallback)

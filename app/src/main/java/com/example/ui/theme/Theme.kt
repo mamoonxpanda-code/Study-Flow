@@ -13,138 +13,150 @@ import androidx.compose.ui.unit.dp
 
 @Immutable
 data class StudyFlowExtendedColors(
-    val glowPrimary: Color = ElectricBlueGlow,
-    val cyanAccent: Color = CyanPulse,
-    val success: Color = EmeraldSuccess,
-    val warning: Color = AmberWarning,
-    val danger: Color = CoralDanger,
-    val cardSurface: Color = DeepNavyCard,
-    val cardElevated: Color = DeepNavyElevated,
-    val cardBorder: Color = DeepNavyBorder,
+    val glowPrimary: Color = PrismVioletGlow,
+    val accentSecondary: Color = CyberMint,
+    val cyanAccent: Color = CyberMint,
+    val success: Color = CyberMint,
+    val warning: Color = SolarAmber,
+    val danger: Color = CrimsonCoral,
+    val cardSurface: Color = ObsidianCard,
+    val cardElevated: Color = ObsidianElevated,
+    val cardBorder: Color = ObsidianBorder,
+    val navDockSurface: Color = Color(0xFF141422),
     val textMuted: Color = TextMuted
 )
 
 val LocalStudyFlowColors = staticCompositionLocalOf { StudyFlowExtendedColors() }
 
-enum class StudyFlowThemeVariant(val label: String) {
-    MIDNIGHT("Midnight Electric"),
-    DEEP_SPACE("Deep Space Navy"),
-    OLED_BLUE("Pure OLED Blue");
+enum class StudyFlowThemeVariant(val label: String, val chipTitle: String) {
+    OBSIDIAN_PRISM("Obsidian Prism", "Obsidian"),
+    EMERALD_CARBON("Emerald Carbon", "Emerald"),
+    SOLAR_EMBER("Solar Ember", "Solar");
 
     companion object {
-        fun fromRaw(raw: String?): StudyFlowThemeVariant =
-            entries.firstOrNull { it.name == raw } ?: MIDNIGHT
+        fun fromRaw(raw: String?): StudyFlowThemeVariant = when (raw?.uppercase()) {
+            "OBSIDIAN_PRISM", "MIDNIGHT" -> OBSIDIAN_PRISM
+            "EMERALD_CARBON", "DEEP_SPACE" -> EMERALD_CARBON
+            "SOLAR_EMBER", "OLED_BLUE" -> SOLAR_EMBER
+            else -> OBSIDIAN_PRISM
+        }
     }
 }
 
 private fun colorSchemeFor(variant: StudyFlowThemeVariant) = when (variant) {
-    StudyFlowThemeVariant.MIDNIGHT -> darkColorScheme(
-        primary = ElectricBlue,
-        onPrimary = Color(0xFF001426),
-        primaryContainer = ElectricBlueSoft,
+    StudyFlowThemeVariant.OBSIDIAN_PRISM -> darkColorScheme(
+        primary = PrismViolet,
+        onPrimary = Color(0xFFFFFFFF),
+        primaryContainer = PrismVioletSoft,
         onPrimaryContainer = TextPrimary,
-        secondary = CyanPulse,
-        onSecondary = Color(0xFF001F1C),
-        secondaryContainer = Color(0xFF10344A),
+        secondary = CyberMint,
+        onSecondary = Color(0xFF002018),
+        secondaryContainer = Color(0xFF0F352E),
         onSecondaryContainer = TextPrimary,
-        tertiary = IndigoAccent,
-        onTertiary = TextPrimary,
-        background = MidnightBlack,
+        tertiary = ElectricFuchsia,
+        onTertiary = Color(0xFFFFFFFF),
+        background = ObsidianCanvas,
         onBackground = TextPrimary,
-        surface = DeepNavy,
+        surface = ObsidianSurface,
         onSurface = TextPrimary,
-        surfaceVariant = DeepNavyCard,
+        surfaceVariant = ObsidianCard,
         onSurfaceVariant = TextSecondary,
         surfaceContainerLowest = MidnightOled,
-        surfaceContainerLow = Color(0xFF0A1121),
-        surfaceContainer = DeepNavy,
-        surfaceContainerHigh = DeepNavyCard,
-        surfaceContainerHighest = DeepNavyElevated,
-        outline = DeepNavyBorder,
-        outlineVariant = Color(0xFF172646),
-        error = CoralDanger,
+        surfaceContainerLow = Color(0xFF0E0E17),
+        surfaceContainer = ObsidianSurface,
+        surfaceContainerHigh = ObsidianCard,
+        surfaceContainerHighest = ObsidianElevated,
+        outline = ObsidianBorder,
+        outlineVariant = Color(0xFF212138),
+        error = CrimsonCoral,
         onError = Color(0xFF28000A)
     )
-    StudyFlowThemeVariant.DEEP_SPACE -> darkColorScheme(
-        primary = ElectricBlueBright,
-        onPrimary = Color(0xFF001829),
-        primaryContainer = Color(0xFF163D6E),
+    StudyFlowThemeVariant.EMERALD_CARBON -> darkColorScheme(
+        primary = Color(0xFF10E8A8),
+        onPrimary = Color(0xFF002016),
+        primaryContainer = Color(0xFF0E382C),
         onPrimaryContainer = TextPrimary,
-        secondary = IndigoAccent,
-        onSecondary = TextPrimary,
-        secondaryContainer = Color(0xFF1E2D5E),
+        secondary = Color(0xFF38BDF8),
+        onSecondary = Color(0xFF001C28),
+        secondaryContainer = Color(0xFF102E42),
         onSecondaryContainer = TextPrimary,
-        tertiary = CyanPulse,
-        onTertiary = Color(0xFF001F1C),
-        background = DeepSpaceBg,
+        tertiary = PrismVioletBright,
+        onTertiary = Color(0xFF1B0B38),
+        background = Color(0xFF060E0D),
         onBackground = TextPrimary,
-        surface = Color(0xFF121C38),
+        surface = Color(0xFF0B1615),
         onSurface = TextPrimary,
-        surfaceVariant = Color(0xFF18254A),
-        onSurfaceVariant = TextSecondary,
-        surfaceContainerLowest = MidnightBlack,
-        surfaceContainerLow = Color(0xFF0F1730),
-        surfaceContainer = Color(0xFF14203F),
-        surfaceContainerHigh = Color(0xFF1A2950),
-        surfaceContainerHighest = Color(0xFF213463),
-        outline = Color(0xFF2A4278),
-        outlineVariant = Color(0xFF1E315C),
-        error = CoralDanger,
+        surfaceVariant = Color(0xFF101F1E),
+        onSurfaceVariant = Color(0xFF96B8B3),
+        surfaceContainerLowest = Color(0xFF030807),
+        surfaceContainerLow = Color(0xFF091312),
+        surfaceContainer = Color(0xFF0D1A19),
+        surfaceContainerHigh = Color(0xFF122422),
+        surfaceContainerHighest = Color(0xFF19302D),
+        outline = Color(0xFF21423E),
+        outlineVariant = Color(0xFF162E2B),
+        error = CrimsonCoral,
         onError = Color(0xFF28000A)
     )
-    StudyFlowThemeVariant.OLED_BLUE -> darkColorScheme(
-        primary = ElectricBlue,
-        onPrimary = Color(0xFF001426),
-        primaryContainer = Color(0xFF0C2E52),
+    StudyFlowThemeVariant.SOLAR_EMBER -> darkColorScheme(
+        primary = Color(0xFFFF9F43),
+        onPrimary = Color(0xFF261200),
+        primaryContainer = Color(0xFF42250C),
         onPrimaryContainer = TextPrimary,
-        secondary = CyanPulse,
-        onSecondary = Color(0xFF001F1C),
-        secondaryContainer = Color(0xFF092536),
+        secondary = Color(0xFFFF5E7E),
+        onSecondary = Color(0xFF2B000D),
+        secondaryContainer = Color(0xFF421422),
         onSecondaryContainer = TextPrimary,
-        tertiary = ElectricBlueBright,
-        onTertiary = Color(0xFF001829),
-        background = MidnightOled,
+        tertiary = Color(0xFF38BDF8),
+        onTertiary = Color(0xFF001C28),
+        background = Color(0xFF0D090A),
         onBackground = TextPrimary,
-        surface = Color(0xFF070C17),
+        surface = Color(0xFF161012),
         onSurface = TextPrimary,
-        surfaceVariant = Color(0xFF0C1426),
-        onSurfaceVariant = TextSecondary,
-        surfaceContainerLowest = Color(0xFF000000),
-        surfaceContainerLow = Color(0xFF050912),
-        surfaceContainer = Color(0xFF0A1120),
-        surfaceContainerHigh = Color(0xFF101A30),
-        surfaceContainerHighest = Color(0xFF162442),
-        outline = Color(0xFF1C3057),
-        outlineVariant = Color(0xFF111E38),
-        error = CoralDanger,
+        surfaceVariant = Color(0xFF1E1619),
+        onSurfaceVariant = Color(0xFFC4A7AE),
+        surfaceContainerLowest = Color(0xFF070506),
+        surfaceContainerLow = Color(0xFF120C0E),
+        surfaceContainer = Color(0xFF191215),
+        surfaceContainerHigh = Color(0xFF23191D),
+        surfaceContainerHighest = Color(0xFF2E2126),
+        outline = Color(0xFF422F36),
+        outlineVariant = Color(0xFF2E2025),
+        error = CrimsonCoral,
         onError = Color(0xFF28000A)
     )
 }
 
 val StudyFlowShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(30.dp)
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(26.dp),
+    extraLarge = RoundedCornerShape(32.dp)
 )
 
 @Composable
 fun StudyFlowTheme(
-    variant: StudyFlowThemeVariant = StudyFlowThemeVariant.MIDNIGHT,
+    variant: StudyFlowThemeVariant = StudyFlowThemeVariant.OBSIDIAN_PRISM,
     content: @Composable () -> Unit
 ) {
     val extendedColors = when (variant) {
-        StudyFlowThemeVariant.MIDNIGHT -> StudyFlowExtendedColors()
-        StudyFlowThemeVariant.DEEP_SPACE -> StudyFlowExtendedColors(
-            cardSurface = Color(0xFF152242),
-            cardElevated = Color(0xFF1D2E57),
-            cardBorder = Color(0xFF2A4278)
+        StudyFlowThemeVariant.OBSIDIAN_PRISM -> StudyFlowExtendedColors()
+        StudyFlowThemeVariant.EMERALD_CARBON -> StudyFlowExtendedColors(
+            glowPrimary = Color(0x4010E8A8),
+            accentSecondary = Color(0xFF38BDF8),
+            cardSurface = Color(0xFF101F1E),
+            cardElevated = Color(0xFF172D2B),
+            cardBorder = Color(0xFF21423E),
+            navDockSurface = Color(0xFF0E1D1B)
         )
-        StudyFlowThemeVariant.OLED_BLUE -> StudyFlowExtendedColors(
-            cardSurface = Color(0xFF0A1120),
-            cardElevated = Color(0xFF111C33),
-            cardBorder = Color(0xFF1B3057)
+        StudyFlowThemeVariant.SOLAR_EMBER -> StudyFlowExtendedColors(
+            glowPrimary = Color(0x45FF9F43),
+            accentSecondary = Color(0xFFFF5E7E),
+            cardSurface = Color(0xFF1D1518),
+            cardElevated = Color(0xFF2A1E22),
+            cardBorder = Color(0xFF402D34),
+            navDockSurface = Color(0xFF1A1215)
         )
     }
 

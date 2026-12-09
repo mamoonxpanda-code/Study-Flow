@@ -6,13 +6,9 @@ import android.content.Intent
 import androidx.work.*
 import com.example.data.local.StudyFlowDatabase
 import com.example.data.local.TaskType
-import com.example.data.remote.FirestoreCloudSyncManager
 import com.example.data.repository.DateUtils
 import com.example.data.repository.StudyFlowRepository
 import com.example.domain.SmartLecturePlannerEngine
-import com.google.firebase.Firebase
-import com.google.firebase.FirebaseApp
-import com.google.firebase.auth.auth
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
@@ -22,10 +18,9 @@ class MidnightPlanWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
-        if (FirebaseApp.getApps(applicationContext).isEmpty()) return Result.success()
-        val uid = Firebase.auth.currentUser?.uid ?: return Result.success()
+        val uid = StudyFlowRepository.LOCAL_USER_ID
         val db = StudyFlowDatabase.getInstance(applicationContext)
-        val repo = StudyFlowRepository(db, FirestoreCloudSyncManager(applicationContext, db))
+        val repo = StudyFlowRepository(db)
         val engine = SmartLecturePlannerEngine(repo)
 
         val activeSem = db.semesterDao().getActiveSemester(uid) ?: return Result.success()
@@ -58,7 +53,6 @@ class MidnightPlanWorker(
             )
         }
 
-        // Schedule next midnight run safely
         StudyFlowWorkScheduler.scheduleMidnightPlan(applicationContext)
         return Result.success()
     }
@@ -70,8 +64,7 @@ class StudyReminderWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
-        if (FirebaseApp.getApps(applicationContext).isEmpty()) return Result.success()
-        val uid = Firebase.auth.currentUser?.uid ?: return Result.success()
+        val uid = StudyFlowRepository.LOCAL_USER_ID
         val db = StudyFlowDatabase.getInstance(applicationContext)
         val activeSem = db.semesterDao().getActiveSemester(uid) ?: return Result.success()
         val prefs = db.settingsAnalyticsDao().getNotificationPrefs(uid) ?: return Result.success()
@@ -79,12 +72,12 @@ class StudyReminderWorker(
         val today = DateUtils.todayIso()
         val currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
 
-        // Ensure today's plan exists even if midnight worker was delayed by Doze/offline
+        // Ensure today's plan exists even if midnight worker was delayed by Doze
         val existingToday = db.plannerDao().getDailyPlan(uid, activeSem.id, today)
         if (existingToday == null) {
             val profile = db.userProfileDao().getUser(uid)
             if (profile != null) {
-                val repo = StudyFlowRepository(db, FirestoreCloudSyncManager(applicationContext, db))
+                val repo = StudyFlowRepository(db)
                 SmartLecturePlannerEngine(repo).generateOrRecalculatePlan(uid, activeSem, profile, today, false)
             }
         }
@@ -187,24 +180,9 @@ class StudyReminderWorker(
     }
 }
 
-class CloudSyncWorker(
-    appContext: Context,
-    params: WorkerParameters
-) : CoroutineWorker(appContext, params) {
-    override suspend fun doWork(): Result {
-        if (FirebaseApp.getApps(applicationContext).isEmpty()) return Result.success()
-        if (Firebase.auth.currentUser == null) return Result.success()
-        val db = StudyFlowDatabase.getInstance(applicationContext)
-        val syncManager = FirestoreCloudSyncManager(applicationContext, db)
-        val push = syncManager.pushAllToCloud(label = null)
-        return if (push.isSuccess) Result.success() else Result.retry()
-    }
-}
-
 object StudyFlowWorkScheduler {
     private const val WORK_MIDNIGHT_PLAN = "studyflow_midnight_plan"
     private const val WORK_REMINDERS = "studyflow_periodic_reminders"
-    private const val WORK_CLOUD_SYNC = "studyflow_cloud_sync"
 
     private fun workManagerOrNull(context: Context): WorkManager? =
         runCatching { WorkManager.getInstance(context) }.getOrNull()
@@ -212,7 +190,6 @@ object StudyFlowWorkScheduler {
     fun scheduleAll(context: Context) {
         scheduleMidnightPlan(context)
         schedulePeriodicReminders(context)
-        enqueueCloudSync(context)
     }
 
     fun scheduleMidnightPlan(context: Context) {
@@ -237,23 +214,6 @@ object StudyFlowWorkScheduler {
         wm.enqueueUniquePeriodicWork(
             WORK_REMINDERS,
             ExistingPeriodicWorkPolicy.UPDATE,
-            request
-        )
-    }
-
-    fun enqueueCloudSync(context: Context) {
-        val wm = workManagerOrNull(context) ?: return
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
-            .build()
-        val request = OneTimeWorkRequestBuilder<CloudSyncWorker>()
-            .setConstraints(constraints)
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
-            .addTag(WORK_CLOUD_SYNC)
-            .build()
-        wm.enqueueUniqueWork(
-            WORK_CLOUD_SYNC,
-            ExistingWorkPolicy.KEEP,
             request
         )
     }

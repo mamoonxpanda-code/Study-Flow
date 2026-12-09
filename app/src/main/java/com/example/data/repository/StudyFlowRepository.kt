@@ -1,7 +1,6 @@
 package com.example.data.repository
 
 import com.example.data.local.*
-import com.example.data.remote.FirestoreCloudSyncManager
 import kotlinx.coroutines.flow.Flow
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -74,8 +73,12 @@ object DateUtils {
 
 class StudyFlowRepository(
     val db: StudyFlowDatabase,
-    val cloudSync: FirestoreCloudSyncManager
+    private val backupManager: LocalJsonBackupManager = LocalJsonBackupManager(db)
 ) {
+    companion object {
+        const val LOCAL_USER_ID = "local_scholar"
+    }
+
     fun observeUser(userId: String): Flow<UserProfileEntity?> = db.userProfileDao().observeUser(userId)
     fun observeSemesters(userId: String): Flow<List<SemesterEntity>> = db.semesterDao().observeSemesters(userId)
     fun observeSubjects(userId: String, semesterId: String): Flow<List<SubjectEntity>> =
@@ -106,10 +109,9 @@ class StudyFlowRepository(
         db.settingsAnalyticsDao().observeBackups(userId)
 
     suspend fun ensureInitialized(
-        userId: String,
-        displayName: String,
-        email: String,
-        photoUrl: String
+        userId: String = LOCAL_USER_ID,
+        defaultName: String = "Scholar",
+        defaultProgram: String = "Offline Workspace"
     ): SemesterEntity {
         val now = System.currentTimeMillis()
         val existingUser = db.userProfileDao().getUser(userId)
@@ -118,21 +120,13 @@ class StudyFlowRepository(
                 UserProfileEntity(
                     id = userId,
                     userId = userId,
-                    displayName = displayName.ifBlank { "Student" },
-                    email = email,
-                    photoUrl = photoUrl,
+                    displayName = defaultName,
+                    email = defaultProgram,
+                    photoUrl = "",
+                    themeMode = "OBSIDIAN_PRISM",
                     createdAt = now,
-                    updatedAt = now
-                )
-            )
-        } else if (existingUser.email != email || existingUser.photoUrl != photoUrl) {
-            db.userProfileDao().upsert(
-                existingUser.copy(
-                    displayName = existingUser.displayName.ifBlank { displayName.ifBlank { "Student" } },
-                    email = email.ifBlank { existingUser.email },
-                    photoUrl = photoUrl.ifBlank { existingUser.photoUrl },
                     updatedAt = now,
-                    synced = false
+                    synced = true
                 )
             )
         }
@@ -143,7 +137,8 @@ class StudyFlowRepository(
                     id = "default",
                     userId = userId,
                     createdAt = now,
-                    updatedAt = now
+                    updatedAt = now,
+                    synced = true
                 )
             )
         }
@@ -154,7 +149,7 @@ class StudyFlowRepository(
         val all = db.semesterDao().getAllSemesters(userId)
         val nonArchived = all.firstOrNull { !it.archived }
         if (nonArchived != null) {
-            val activated = nonArchived.copy(active = true, updatedAt = now, synced = false)
+            val activated = nonArchived.copy(active = true, updatedAt = now, synced = true)
             db.semesterDao().upsert(activated)
             return activated
         }
@@ -169,18 +164,19 @@ class StudyFlowRepository(
             archived = false,
             active = true,
             createdAt = now,
-            updatedAt = now
+            updatedAt = now,
+            synced = true
         )
         db.semesterDao().upsert(defaultSem)
         return defaultSem
     }
 
     suspend fun updateUserProfile(profile: UserProfileEntity) {
-        db.userProfileDao().upsert(profile.copy(updatedAt = System.currentTimeMillis(), synced = false))
+        db.userProfileDao().upsert(profile.copy(updatedAt = System.currentTimeMillis(), synced = true))
     }
 
     suspend fun updateNotificationPrefs(pref: NotificationPreferenceEntity) {
-        db.settingsAnalyticsDao().upsertNotificationPrefs(pref.copy(updatedAt = System.currentTimeMillis(), synced = false))
+        db.settingsAnalyticsDao().upsertNotificationPrefs(pref.copy(updatedAt = System.currentTimeMillis(), synced = true))
     }
 
     // Semester Management (never permanently deletes archived semesters during reset)
@@ -197,7 +193,7 @@ class StudyFlowRepository(
             val current = db.semesterDao().getActiveSemester(userId)
             if (current != null) {
                 db.semesterDao().upsert(
-                    current.copy(active = false, archived = true, updatedAt = now, synced = false)
+                    current.copy(active = false, archived = true, updatedAt = now, synced = true)
                 )
             }
         }
@@ -212,7 +208,7 @@ class StudyFlowRepository(
             active = true,
             createdAt = now,
             updatedAt = now,
-            synced = false
+            synced = true
         )
         db.semesterDao().upsert(fresh)
         return fresh
@@ -229,7 +225,7 @@ class StudyFlowRepository(
                         active = shouldBeActive,
                         archived = if (shouldBeActive) false else sem.archived,
                         updatedAt = now,
-                        synced = false
+                        synced = true
                     )
                 )
             }
@@ -239,7 +235,7 @@ class StudyFlowRepository(
     suspend fun archiveSemester(semester: SemesterEntity) {
         val now = System.currentTimeMillis()
         db.semesterDao().upsert(
-            semester.copy(archived = true, active = false, updatedAt = now, synced = false)
+            semester.copy(archived = true, active = false, updatedAt = now, synced = true)
         )
     }
 
@@ -250,62 +246,58 @@ class StudyFlowRepository(
                 targetEndDate = targetEndDate,
                 examDate = examDate,
                 updatedAt = System.currentTimeMillis(),
-                synced = false
+                synced = true
             )
         )
     }
 
     // Syllabus CRUD + Reordering
     suspend fun saveSubject(subject: SubjectEntity) {
-        db.syllabusDao().upsertSubject(subject.copy(updatedAt = System.currentTimeMillis(), synced = false))
+        db.syllabusDao().upsertSubject(subject.copy(updatedAt = System.currentTimeMillis(), synced = true))
     }
 
     suspend fun deleteSubject(userId: String, subjectId: String) {
         db.syllabusDao().deleteSubject(subjectId, userId)
-        cloudSync.deleteRemoteDocument("subjects", subjectId)
     }
 
     suspend fun reorderSubjects(subjects: List<SubjectEntity>) {
         val now = System.currentTimeMillis()
         db.syllabusDao().upsertSubjects(
-            subjects.mapIndexed { idx, s -> s.copy(sortOrder = idx, updatedAt = now, synced = false) }
+            subjects.mapIndexed { idx, s -> s.copy(sortOrder = idx, updatedAt = now, synced = true) }
         )
     }
 
     suspend fun saveUnit(unit: UnitEntity) {
-        db.syllabusDao().upsertUnit(unit.copy(updatedAt = System.currentTimeMillis(), synced = false))
+        db.syllabusDao().upsertUnit(unit.copy(updatedAt = System.currentTimeMillis(), synced = true))
     }
 
     suspend fun deleteUnit(userId: String, unitId: String) {
         db.syllabusDao().deleteUnit(unitId, userId)
-        cloudSync.deleteRemoteDocument("units", unitId)
     }
 
     suspend fun saveChapter(chapter: ChapterEntity) {
-        db.syllabusDao().upsertChapter(chapter.copy(updatedAt = System.currentTimeMillis(), synced = false))
+        db.syllabusDao().upsertChapter(chapter.copy(updatedAt = System.currentTimeMillis(), synced = true))
     }
 
     suspend fun deleteChapter(userId: String, chapterId: String) {
         db.syllabusDao().deleteChapter(chapterId, userId)
-        cloudSync.deleteRemoteDocument("chapters", chapterId)
     }
 
     suspend fun saveLecture(lecture: LectureEntity) {
-        db.syllabusDao().upsertLecture(lecture.copy(updatedAt = System.currentTimeMillis(), synced = false))
+        db.syllabusDao().upsertLecture(lecture.copy(updatedAt = System.currentTimeMillis(), synced = true))
         recordTodayAnalyticsSnapshot(lecture.userId, lecture.semesterId)
     }
 
     suspend fun deleteLecture(userId: String, semesterId: String, lectureId: String) {
         db.syllabusDao().deleteLecture(lectureId, userId)
         db.notesBookmarksDao().deleteBookmarkByLecture(lectureId, userId)
-        cloudSync.deleteRemoteDocument("lectures", lectureId)
         recordTodayAnalyticsSnapshot(userId, semesterId)
     }
 
     suspend fun reorderLectures(lectures: List<LectureEntity>) {
         val now = System.currentTimeMillis()
         db.syllabusDao().upsertLectures(
-            lectures.mapIndexed { idx, l -> l.copy(sortOrder = idx, updatedAt = now, synced = false) }
+            lectures.mapIndexed { idx, l -> l.copy(sortOrder = idx, updatedAt = now, synced = true) }
         )
     }
 
@@ -315,23 +307,21 @@ class StudyFlowRepository(
             completed = completed,
             completedAt = if (completed) now else null,
             updatedAt = now,
-            synced = false
+            synced = true
         )
         db.syllabusDao().upsertLecture(updated)
         db.plannerDao().updateCompletionByLectureId(lecture.userId, lecture.id, completed, now)
 
-        // Update today's plan completedCount if applicable
         val today = DateUtils.todayIso()
         val todayPlan = db.plannerDao().getDailyPlan(lecture.userId, lecture.semesterId, today)
         if (todayPlan != null) {
             val items = db.plannerDao().getPlannedLecturesForDate(lecture.userId, today)
             val doneCount = items.count { it.completed }
             db.plannerDao().upsertDailyPlan(
-                todayPlan.copy(completedCount = doneCount, updatedAt = now, synced = false)
+                todayPlan.copy(completedCount = doneCount, updatedAt = now, synced = true)
             )
         }
 
-        // Update streak when marking completed
         if (completed) {
             updateStudyStreak(lecture.userId, today)
         }
@@ -349,7 +339,7 @@ class StudyFlowRepository(
                 streakDays = newStreak,
                 lastStudyDate = todayIso,
                 updatedAt = System.currentTimeMillis(),
-                synced = false
+                synced = true
             )
         )
     }
@@ -376,19 +366,18 @@ class StudyFlowRepository(
                 progressPercent = pct,
                 createdAt = now,
                 updatedAt = now,
-                synced = false
+                synced = true
             )
         )
     }
 
     // Tasks
     suspend fun saveTask(task: TaskEntity) {
-        db.taskDao().upsert(task.copy(updatedAt = System.currentTimeMillis(), synced = false))
+        db.taskDao().upsert(task.copy(updatedAt = System.currentTimeMillis(), synced = true))
     }
 
     suspend fun deleteTask(userId: String, taskId: String) {
         db.taskDao().deleteById(taskId, userId)
-        cloudSync.deleteRemoteDocument("tasks", taskId)
     }
 
     suspend fun rollOverIncompletePastTasks(userId: String, semesterId: String) {
@@ -397,30 +386,28 @@ class StudyFlowRepository(
         val all = db.taskDao().getAllTasks(userId)
             .filter { it.semesterId == semesterId && !it.completed && it.taskType == TaskType.TASK.name && it.dueDate < today }
         all.forEach { task ->
-            db.taskDao().upsert(task.copy(dueDate = today, updatedAt = now, synced = false))
+            db.taskDao().upsert(task.copy(dueDate = today, updatedAt = now, synced = true))
         }
     }
 
-    // Revisions (manual scheduling only - no auto spaced repetition)
+    // Revisions (manual scheduling only)
     suspend fun saveRevision(revision: RevisionEntity) {
-        db.revisionDao().upsert(revision.copy(updatedAt = System.currentTimeMillis(), synced = false))
+        db.revisionDao().upsert(revision.copy(updatedAt = System.currentTimeMillis(), synced = true))
         recordTodayAnalyticsSnapshot(revision.userId, revision.semesterId)
     }
 
     suspend fun deleteRevision(userId: String, semesterId: String, revisionId: String) {
         db.revisionDao().deleteById(revisionId, userId)
-        cloudSync.deleteRemoteDocument("revisions", revisionId)
         recordTodayAnalyticsSnapshot(userId, semesterId)
     }
 
     // Notes & Bookmarks
     suspend fun saveNote(note: NoteEntity) {
-        db.notesBookmarksDao().upsertNote(note.copy(updatedAt = System.currentTimeMillis(), synced = false))
+        db.notesBookmarksDao().upsertNote(note.copy(updatedAt = System.currentTimeMillis(), synced = true))
     }
 
     suspend fun deleteNote(userId: String, noteId: String) {
         db.notesBookmarksDao().deleteNote(noteId, userId)
-        cloudSync.deleteRemoteDocument("notes", noteId)
     }
 
     suspend fun toggleBookmark(
@@ -434,7 +421,6 @@ class StudyFlowRepository(
         val existing = db.notesBookmarksDao().getAllBookmarks(userId).firstOrNull { it.lectureId == lectureId }
         return if (existing != null) {
             db.notesBookmarksDao().deleteBookmark(existing.id, userId)
-            cloudSync.deleteRemoteDocument("bookmarks", existing.id)
             false
         } else {
             val now = System.currentTimeMillis()
@@ -448,7 +434,7 @@ class StudyFlowRepository(
                     label = label,
                     createdAt = now,
                     updatedAt = now,
-                    synced = false
+                    synced = true
                 )
             )
             true
@@ -457,20 +443,10 @@ class StudyFlowRepository(
 
     suspend fun deleteBookmark(userId: String, bookmarkId: String) {
         db.notesBookmarksDao().deleteBookmark(bookmarkId, userId)
-        cloudSync.deleteRemoteDocument("bookmarks", bookmarkId)
     }
 
-    suspend fun syncWithCloud(): Result<String> {
-        val push = cloudSync.pushAllToCloud(label = null)
-        if (push.isFailure) return Result.failure(push.exceptionOrNull() ?: Exception("Sync push failed"))
-        val pull = cloudSync.pullAllFromCloud()
-        if (pull.isFailure) return Result.failure(pull.exceptionOrNull() ?: Exception("Sync pull failed"))
-        return Result.success("Synced ${push.getOrDefault(0)} local & ${pull.getOrDefault(0)} cloud records")
-    }
+    // Local JSON Backup & Restore
+    suspend fun exportJson(userId: String): Pair<String, Int> = backupManager.exportAllAsJson(userId)
 
-    suspend fun manualBackup(label: String): Result<Int> = cloudSync.pushAllToCloud(label = label)
-
-    suspend fun manualRestore(): Result<Int> = cloudSync.pullAllFromCloud()
-
-    suspend fun exportJson(userId: String): String = cloudSync.exportAllAsJson(userId)
+    suspend fun importJson(userId: String, jsonText: String): Result<Int> = backupManager.importAllFromJson(userId, jsonText)
 }
