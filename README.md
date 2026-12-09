@@ -18,11 +18,10 @@
 
 ## Automated APK Builds (GitHub Actions)
 
-Every push to `main` (or manual run via **Actions -> Build StudyFlow APK -> Run workflow**) automatically:
-1. Restores the debug signing keystore from `debug.keystore.base64` (preserving the SHA-1 fingerprint registered for Google Sign-In).
-2. Runs all unit and Robolectric tests (`:app:testDebugUnitTest`).
-3. Builds `StudyFlow-debug.apk` (and `StudyFlow-release.apk` if release signing secrets are set).
-4. Uploads the APK as a **GitHub Actions Artifact** and publishes it under **Releases (`latest`)**.
+Every push to `main` (or manual run via **Actions -> Build StudyFlow APK -> Run workflow**) uses **JDK 21** and **Gradle 9.3.1** (required by Android Gradle Plugin 9.1.1) and automatically:
+1. Accepts Android SDK licenses and restores `debug.keystore` from `debug.keystore.base64` (preserving the SHA-1 fingerprint registered for Google Sign-In).
+2. Builds `StudyFlow-debug.apk` (and `StudyFlow-release.apk` if release signing secrets are set).
+3. Uploads the APK as a **GitHub Actions Artifact** and publishes it under **Releases (`latest`)**.
 
 ### Enabling Signed Release APKs in GitHub Actions
 
