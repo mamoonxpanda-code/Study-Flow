@@ -37,8 +37,11 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Ensure debug signing keystore exists
+      - name: Prepare offline config & debug signing keystore
         run: |
+          if [ ! -f .env.example ]; then
+            echo "# Offline StudyFlow configuration" > .env.example
+          fi
           if [ ! -f debug.keystore ]; then
             if [ -f debug.keystore.base64 ]; then
               base64 -d debug.keystore.base64 > debug.keystore
@@ -54,6 +57,9 @@ jobs:
               echo "Generated fallback debug.keystore"
             fi
           fi
+
+      - name: Run core unit tests
+        run: gradle :app:testDebugUnitTest --tests "com.example.StudyFlowLogicTest" --no-daemon
 
       - name: Build Debug APK
         run: gradle :app:assembleDebug --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g"
@@ -101,7 +107,7 @@ jobs:
           tag_name: latest
           name: StudyFlow Android APK (Latest)
           body: |
-            Automated Android APK build for **StudyFlow**.
+            Automated offline Android APK build for **StudyFlow** (Subject → Unit → Auto-Numbered Lecture flow with vibrant gradient subject cards, bulk lecture add, and Home subject progress cards).
 
             Download `StudyFlow-debug.apk` below to install directly on Android devices.
           files: dist-apk/*.apk
