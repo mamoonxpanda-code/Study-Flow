@@ -113,7 +113,7 @@ object AnalyticsPdfExporter {
 
         y += 86f
         canvas.drawText(
-            "Hierarchy: ${payload.totalSubjects} Subjects  •  ${payload.totalUnits} Units  •  ${payload.totalChapters} Chapters  •  Revisions: ${payload.completedRevisions} done / ${payload.pendingRevisions} pending",
+            "Syllabus: ${payload.totalSubjects} Subjects  •  ${payload.totalUnits} Units  •  ${payload.totalLectures} Lectures  •  Revisions: ${payload.completedRevisions} done / ${payload.pendingRevisions} pending",
             36f,
             y,
             bodyPaint

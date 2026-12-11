@@ -345,16 +345,43 @@ class StudyFlowViewModel(
         }
     }
 
+    private fun hiddenUnitChapterId(unitId: String): String = "unit_ch_$unitId"
+
+    private suspend fun ensureDefaultChapterForUnit(
+        semesterId: String,
+        subjectId: String,
+        unitId: String,
+        unitTitle: String = "Unit Lectures"
+    ): String {
+        val chapId = hiddenUnitChapterId(unitId)
+        val now = System.currentTimeMillis()
+        repository.saveChapter(
+            ChapterEntity(
+                id = chapId,
+                userId = currentUserId,
+                semesterId = semesterId,
+                subjectId = subjectId,
+                unitId = unitId,
+                title = unitTitle.take(180),
+                sortOrder = 0,
+                createdAt = now,
+                updatedAt = now,
+                synced = true
+            )
+        )
+        return chapId
+    }
+
     fun addOrUpdateUnit(existing: UnitEntity? = null, subjectId: String, title: String) {
         val sem = uiState.value.viewingSemester ?: return
-        val clean = title.trim()
+        val siblingCount = uiState.value.units.count { it.subjectId == subjectId }
+        val clean = title.trim().ifBlank { if (existing == null) "Unit ${siblingCount + 1}" else "" }
         if (clean.isBlank()) {
             showError("Unit title cannot be empty.")
             return
         }
         viewModelScope.launch(Dispatchers.IO) {
             val now = System.currentTimeMillis()
-            val siblingCount = uiState.value.units.count { it.subjectId == subjectId }
             val entity = existing?.copy(title = clean.take(160), updatedAt = now, synced = true)
                 ?: UnitEntity(
                     userId = currentUserId,
@@ -367,6 +394,7 @@ class StudyFlowViewModel(
                     synced = true
                 )
             repository.saveUnit(entity)
+            ensureDefaultChapterForUnit(sem.id, subjectId, entity.id, entity.title)
             showStatus(if (existing == null) "Unit added" else "Unit updated")
         }
     }
@@ -379,59 +407,28 @@ class StudyFlowViewModel(
         }
     }
 
-    fun addOrUpdateChapter(existing: ChapterEntity? = null, subjectId: String, unitId: String, title: String) {
-        val sem = uiState.value.viewingSemester ?: return
-        val clean = title.trim()
-        if (clean.isBlank()) {
-            showError("Chapter title cannot be empty.")
-            return
-        }
-        viewModelScope.launch(Dispatchers.IO) {
-            val now = System.currentTimeMillis()
-            val siblingCount = uiState.value.chapters.count { it.unitId == unitId }
-            val entity = existing?.copy(title = clean.take(180), updatedAt = now, synced = true)
-                ?: ChapterEntity(
-                    userId = currentUserId,
-                    semesterId = sem.id,
-                    subjectId = subjectId,
-                    unitId = unitId,
-                    title = clean.take(180),
-                    sortOrder = siblingCount,
-                    createdAt = now,
-                    updatedAt = now,
-                    synced = true
-                )
-            repository.saveChapter(entity)
-            showStatus(if (existing == null) "Chapter added" else "Chapter updated")
-        }
-    }
-
-    fun deleteChapter(chapter: ChapterEntity) {
-        viewModelScope.launch(Dispatchers.IO) {
-            repository.deleteChapter(currentUserId, chapter.id)
-            recalculatePlanInternal(silent = true)
-            showStatus("Chapter removed")
-        }
-    }
-
-    fun addOrUpdateLecture(
+    fun addOrUpdateUnitLecture(
         existing: LectureEntity? = null,
         subjectId: String,
         unitId: String,
-        chapterId: String,
         title: String,
         description: String,
         durationLabel: String
     ) {
         val sem = uiState.value.viewingSemester ?: return
-        val clean = title.trim()
+        val unitLectures = uiState.value.lectures.filter { it.unitId == unitId }
+        val clean = title.trim().ifBlank {
+            if (existing == null) "Lecture ${unitLectures.size + 1}" else ""
+        }
         if (clean.isBlank()) {
             showError("Lecture title cannot be empty.")
             return
         }
         viewModelScope.launch(Dispatchers.IO) {
             val now = System.currentTimeMillis()
-            val siblingCount = uiState.value.lectures.count { it.chapterId == chapterId }
+            val unitTitle = uiState.value.units.firstOrNull { it.id == unitId }?.title ?: "Unit Lectures"
+            val chapterId = existing?.chapterId ?: ensureDefaultChapterForUnit(sem.id, subjectId, unitId, unitTitle)
+            val nextSort = (unitLectures.maxOfOrNull { it.sortOrder } ?: -1) + 1
             val entity = existing?.copy(
                 title = clean.take(200),
                 description = description.trim().take(1000),
@@ -448,7 +445,7 @@ class StudyFlowViewModel(
                 description = description.trim().take(1000),
                 durationLabel = durationLabel.trim().take(40),
                 completed = false,
-                sortOrder = siblingCount,
+                sortOrder = nextSort,
                 createdAt = now,
                 updatedAt = now,
                 synced = true
@@ -456,6 +453,46 @@ class StudyFlowViewModel(
             repository.saveLecture(entity)
             recalculatePlanInternal(silent = true)
             showStatus(if (existing == null) "Lecture added" else "Lecture updated")
+        }
+    }
+
+    fun bulkAddUnitLectures(
+        subjectId: String,
+        unitId: String,
+        count: Int,
+        prefix: String = "Lecture"
+    ) {
+        val sem = uiState.value.viewingSemester ?: return
+        val safeCount = count.coerceIn(1, 50)
+        val cleanPrefix = prefix.trim().ifBlank { "Lecture" }.take(80)
+        viewModelScope.launch(Dispatchers.IO) {
+            val now = System.currentTimeMillis()
+            val existingUnitLectures = uiState.value.lectures.filter { it.unitId == unitId }
+            val startNumber = existingUnitLectures.size + 1
+            val startSort = (existingUnitLectures.maxOfOrNull { it.sortOrder } ?: -1) + 1
+            val unitTitle = uiState.value.units.firstOrNull { it.id == unitId }?.title ?: "Unit Lectures"
+            val chapterId = ensureDefaultChapterForUnit(sem.id, subjectId, unitId, unitTitle)
+
+            val newLectures = (0 until safeCount).map { offset ->
+                LectureEntity(
+                    userId = currentUserId,
+                    semesterId = sem.id,
+                    subjectId = subjectId,
+                    unitId = unitId,
+                    chapterId = chapterId,
+                    title = "$cleanPrefix ${startNumber + offset}".take(200),
+                    description = "",
+                    durationLabel = "",
+                    completed = false,
+                    sortOrder = startSort + offset,
+                    createdAt = now + offset,
+                    updatedAt = now + offset,
+                    synced = true
+                )
+            }
+            repository.saveLectures(newLectures)
+            recalculatePlanInternal(silent = true)
+            showStatus("Added $safeCount lectures ($cleanPrefix $startNumber–${startNumber + safeCount - 1})")
         }
     }
 
@@ -467,8 +504,11 @@ class StudyFlowViewModel(
         }
     }
 
-    fun moveLecture(chapterId: String, lectureId: String, direction: Int) {
-        val list = uiState.value.lectures.filter { it.chapterId == chapterId }.toMutableList()
+    fun moveUnitLecture(unitId: String, lectureId: String, direction: Int) {
+        val list = uiState.value.lectures
+            .filter { it.unitId == unitId }
+            .sortedWith(compareBy<LectureEntity> { it.sortOrder }.thenBy { it.createdAt })
+            .toMutableList()
         val idx = list.indexOfFirst { it.id == lectureId }
         val target = idx + direction
         if (idx < 0 || target !in list.indices) return
@@ -535,39 +575,29 @@ class StudyFlowViewModel(
                     synced = true
                 )
                 repository.saveUnit(unit)
-                du.chapters.forEachIndexed { cIdx, dc ->
-                    val chap = ChapterEntity(
+                val hiddenChapId = ensureDefaultChapterForUnit(sem.id, subject.id, unit.id, unit.title)
+                val flattenedTitles = du.chapters
+                    .flatMap { it.lectures }
+                    .map { it.trim() }
+                    .filter { it.isNotBlank() }
+
+                val unitLectures = flattenedTitles.mapIndexed { lIdx, cleanTitle ->
+                    LectureEntity(
                         userId = currentUserId,
                         semesterId = sem.id,
                         subjectId = subject.id,
                         unitId = unit.id,
-                        title = dc.title.trim().ifBlank { "Chapter ${cIdx + 1}" }.take(180),
-                        sortOrder = cIdx,
-                        createdAt = now,
-                        updatedAt = now,
+                        chapterId = hiddenChapId,
+                        title = cleanTitle.take(200),
+                        sortOrder = lIdx,
+                        createdAt = now + lIdx,
+                        updatedAt = now + lIdx,
                         synced = true
                     )
-                    repository.saveChapter(chap)
-                    dc.lectures.forEachIndexed { lIdx, title ->
-                        val cleanTitle = title.trim()
-                        if (cleanTitle.isNotBlank()) {
-                            repository.saveLecture(
-                                LectureEntity(
-                                    userId = currentUserId,
-                                    semesterId = sem.id,
-                                    subjectId = subject.id,
-                                    unitId = unit.id,
-                                    chapterId = chap.id,
-                                    title = cleanTitle.take(200),
-                                    sortOrder = lIdx,
-                                    createdAt = now,
-                                    updatedAt = now,
-                                    synced = true
-                                )
-                            )
-                            lectureCount++
-                        }
-                    }
+                }
+                if (unitLectures.isNotEmpty()) {
+                    repository.saveLectures(unitLectures)
+                    lectureCount += unitLectures.size
                 }
             }
             recalculatePlanInternal(silent = true)
@@ -614,8 +644,7 @@ class StudyFlowViewModel(
     fun scaffoldAndPlanSyllabus(
         subjectCount: Int,
         unitsPerSubject: Int,
-        chaptersPerUnit: Int,
-        lecturesPerChapter: Int,
+        lecturesPerUnit: Int,
         targetEndDate: String,
         priority: SubjectPriority
     ) {
@@ -631,8 +660,7 @@ class StudyFlowViewModel(
                     semesterId = sem.id,
                     subjectCount = subjectCount,
                     unitsPerSubject = unitsPerSubject,
-                    chaptersPerUnit = chaptersPerUnit,
-                    lecturesPerChapter = lecturesPerChapter,
+                    lecturesPerUnit = lecturesPerUnit,
                     defaultPriority = priority
                 )
                 val updatedSem = repository.db.semesterDao().getActiveSemester(currentUserId) ?: sem

@@ -1,0 +1,3221 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="obsidian">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#09090F" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>StudyFlow — Plan Smart. Study Better.</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%238B5CF6'/%3E%3Cstop offset='1' stop-color='%2310E8B2'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='%2309090F'/%3E%3Crect x='3' y='3' width='58' height='58' rx='15' fill='none' stroke='url(%23g)' stroke-width='3'/%3E%3Cpath d='M18 22c6-3 12-1 14 2 2-3 8-5 14-2v22c-6-3-12-1-14 2-2-3-8-5-14-2V22z' fill='url(%23g)'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root, [data-theme="obsidian"] {
+      --bg: #09090F;
+      --surface: #11111B;
+      --card: #161625;
+      --card-elev: #1F1F33;
+      --border: #2B2B45;
+      --dock: rgba(20, 20, 34, 0.94);
+      --primary: #8B5CF6;
+      --primary-bright: #A78BFA;
+      --primary-soft: rgba(139, 92, 246, 0.18);
+      --secondary: #10E8B2;
+      --secondary-soft: rgba(16, 232, 178, 0.15);
+      --tertiary: #D946EF;
+      --amber: #FFB03A;
+      --danger: #FF5C7C;
+      --text: #F6F6FC;
+      --text-dim: #A5A6C4;
+      --text-muted: #6B6D8E;
+      --on-primary: #FFFFFF;
+      --on-secondary: #002018;
+    }
+    [data-theme="emerald"] {
+      --bg: #060E0D;
+      --surface: #0B1615;
+      --card: #101F1E;
+      --card-elev: #172D2B;
+      --border: #21423E;
+      --dock: rgba(14, 29, 27, 0.94);
+      --primary: #10E8A8;
+      --primary-bright: #5EEAD4;
+      --primary-soft: rgba(16, 232, 168, 0.18);
+      --secondary: #38BDF8;
+      --secondary-soft: rgba(56, 189, 248, 0.15);
+      --tertiary: #A78BFA;
+      --amber: #FFB03A;
+      --danger: #FF5C7C;
+      --text: #F2FBF9;
+      --text-dim: #96B8B3;
+      --text-muted: #5F807B;
+      --on-primary: #002016;
+      --on-secondary: #001C28;
+    }
+    [data-theme="solar"] {
+      --bg: #0D090A;
+      --surface: #161012;
+      --card: #1E1619;
+      --card-elev: #2A1E22;
+      --border: #402D34;
+      --dock: rgba(26, 18, 21, 0.94);
+      --primary: #FF9F43;
+      --primary-bright: #FFC078;
+      --primary-soft: rgba(255, 159, 67, 0.18);
+      --secondary: #FF5E7E;
+      --secondary-soft: rgba(255, 94, 126, 0.16);
+      --tertiary: #38BDF8;
+      --amber: #FFD166;
+      --danger: #FF4D6D;
+      --text: #FDF6F7;
+      --text-dim: #C4A7AE;
+      --text-muted: #866871;
+      --on-primary: #261200;
+      --on-secondary: #FFFFFF;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100%;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, .display-font { font-family: 'Space Grotesk', sans-serif; margin: 0; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+
+    /* Splash Overlay */
+    #splash {
+      position: fixed; inset: 0; z-index: 999;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(circle at center, rgba(139,92,246,0.28) 0%, rgba(16,232,178,0.08) 40%, var(--bg) 75%);
+      transition: opacity 0.38s ease, visibility 0.38s ease;
+    }
+    #splash.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .splash-logo {
+      width: 96px; height: 96px; border-radius: 26px;
+      background: linear-gradient(135deg, var(--primary-soft), var(--secondary-soft));
+      border: 2px solid var(--primary);
+      display: grid; place-items: center; font-size: 42px;
+      box-shadow: 0 0 42px var(--primary-soft);
+      animation: pulseGlow 1.6s ease-in-out infinite alternate;
+    }
+    @keyframes pulseGlow {
+      from { transform: scale(0.96); box-shadow: 0 0 24px var(--primary-soft); }
+      to { transform: scale(1.03); box-shadow: 0 0 48px var(--primary-soft); }
+    }
+
+    /* App Shell Layout */
+    .app-shell {
+      display: flex; min-height: 100vh; width: 100%;
+    }
+    .side-rail {
+      display: none;
+      width: 232px; flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 20px 14px;
+      position: sticky; top: 0; height: 100vh;
+      flex-direction: column; gap: 6px;
+    }
+    .rail-brand {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 10px 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+    .rail-btn {
+      display: flex; align-items: center; gap: 12px;
+      width: 100%; min-height: 48px; padding: 0 14px;
+      border-radius: 14px; border: 1px solid transparent;
+      background: transparent; color: var(--text-dim);
+      font: 600 14px 'Plus Jakarta Sans', sans-serif;
+      cursor: pointer; transition: all 0.18s ease;
+      text-align: left;
+    }
+    .rail-btn:hover { background: var(--card); color: var(--text); }
+    .rail-btn.active {
+      background: linear-gradient(90deg, var(--primary-soft), var(--secondary-soft));
+      border-color: var(--primary);
+      color: var(--text);
+    }
+
+    .main-viewport {
+      flex: 1; min-width: 0;
+      padding: 16px 16px calc(98px + env(safe-area-inset-bottom));
+      max-width: 960px; margin: 0 auto; width: 100%;
+    }
+
+    /* Floating Capsule Bottom Nav (Mobile) */
+    .bottom-dock-wrap {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+      padding: 8px 14px calc(10px + env(safe-area-inset-bottom));
+      display: flex; justify-content: center;
+      pointer-events: none;
+    }
+    .bottom-dock {
+      pointer-events: auto;
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;
+      width: 100%; max-width: 520px;
+      background: var(--dock);
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      padding: 6px;
+      box-shadow: 0 14px 36px rgba(0,0,0,0.55);
+    }
+    .dock-btn {
+      min-height: 52px; border: none; border-radius: 22px;
+      background: transparent; color: var(--text-muted);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      font: 600 11px 'Plus Jakarta Sans', sans-serif;
+      cursor: pointer; transition: all 0.2s cubic-bezier(.2,.8,.2,1);
+    }
+    .dock-btn svg { width: 21px; height: 21px; }
+    .dock-btn.active {
+      background: linear-gradient(135deg, var(--primary-soft), var(--secondary-soft));
+      color: var(--text);
+    }
+    .dock-btn.active svg { color: var(--secondary); transform: scale(1.08); }
+
+    @media (min-width: 860px) {
+      .side-rail { display: flex; }
+      .bottom-dock-wrap { display: none; }
+      .main-viewport { padding: 24px 28px 40px; }
+    }
+
+    /* Glass Cards & Primitives */
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.03), transparent 60%), var(--card);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 16px;
+      transition: transform 0.16s ease, border-color 0.2s ease;
+    }
+    .card.glow {
+      background: linear-gradient(135deg, var(--primary-soft), rgba(16,232,178,0.05) 55%, transparent), var(--card);
+      border-color: var(--primary);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.32);
+    }
+    .card.clickable { cursor: pointer; }
+    .card.clickable:active { transform: scale(0.985); }
+
+    .stack { display: flex; flex-direction: column; gap: 14px; }
+    .stack-sm { display: flex; flex-direction: column; gap: 8px; }
+    .row { display: flex; align-items: center; gap: 10px; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .row-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+
+    /* Pills & Badges */
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px;
+      font: 700 11px 'JetBrains Mono', monospace;
+      letter-spacing: 0.4px;
+      border: 1px solid var(--border);
+      background: var(--surface); color: var(--text-dim);
+      white-space: nowrap;
+    }
+    .pill.mint { background: var(--secondary-soft); border-color: var(--secondary); color: var(--secondary); }
+    .pill.violet { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-bright); }
+    .pill.amber { background: rgba(255,176,58,0.14); border-color: rgba(255,176,58,0.48); color: var(--amber); }
+    .pill.danger { background: rgba(255,92,124,0.16); border-color: rgba(255,92,124,0.48); color: var(--danger); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 44px; padding: 0 16px; border-radius: 14px;
+      border: 1px solid transparent;
+      font: 600 14px 'Plus Jakarta Sans', sans-serif;
+      cursor: pointer; transition: all 0.16s ease;
+      text-decoration: none; white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: var(--on-primary); }
+    .btn-secondary { background: var(--secondary); color: var(--on-secondary); }
+    .btn-tonal { background: var(--primary-soft); color: var(--primary-bright); border-color: rgba(139,92,246,0.35); }
+    .btn-outline { background: transparent; color: var(--text); border-color: var(--border); }
+    .btn-danger { background: rgba(255,92,124,0.16); color: var(--danger); border-color: rgba(255,92,124,0.45); }
+    .btn-ghost { background: transparent; color: var(--secondary); padding: 0 10px; min-height: 36px; }
+    .btn-icon {
+      width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 14px;
+      background: var(--card-elev); border: 1px solid var(--border); color: var(--text);
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .btn-sm { min-height: 36px; padding: 0 12px; font-size: 12px; border-radius: 11px; }
+
+    /* Form Controls */
+    input[type="text"], input[type="date"], input[type="number"], input[type="password"], select, textarea {
+      width: 100%; background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); border-radius: 13px;
+      padding: 11px 13px; font: 500 14px 'Plus Jakarta Sans', sans-serif;
+      outline: none; transition: border-color 0.18s;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+    textarea { resize: vertical; min-height: 88px; }
+    label.field-label {
+      display: block; font-size: 12px; font-weight: 600;
+      color: var(--text-dim); margin-bottom: 5px;
+    }
+
+    /* Progress Bar & Ring */
+    .progress-track {
+      width: 100%; height: 8px; border-radius: 99px;
+      background: rgba(255,255,255,0.08); overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%; border-radius: 99px;
+      background: linear-gradient(90deg, var(--primary), var(--secondary));
+      transition: width 0.5s cubic-bezier(.2,.8,.2,1);
+    }
+    .ring-wrap {
+      position: relative; width: 126px; height: 126px; flex-shrink: 0;
+      display: grid; place-items: center;
+    }
+    .ring-wrap svg { transform: rotate(-90deg); width: 100%; height: 100%; }
+    .ring-center {
+      position: absolute; text-align: center;
+      display: flex; flex-direction: column; align-items: center;
+    }
+    .ring-pct { font: 700 26px 'JetBrains Mono', monospace; line-height: 1.05; }
+    .ring-lbl { font-size: 10px; font-weight: 700; letter-spacing: 1px; color: var(--text-dim); text-transform: uppercase; }
+
+    /* Weekly Bar Chart */
+    .bar-chart {
+      display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px;
+      align-items: end; height: 146px; padding-top: 10px;
+    }
+    .bar-col {
+      display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%;
+    }
+    .bar-val { font: 700 11px 'JetBrains Mono', monospace; color: var(--text-dim); }
+    .bar-val.has { color: var(--secondary); }
+    .bar-track {
+      flex: 1; width: 20px; border-radius: 10px;
+      background: rgba(255,255,255,0.06);
+      display: flex; align-items: flex-end; overflow: hidden;
+    }
+    .bar-fill {
+      width: 100%; border-radius: 10px;
+      background: linear-gradient(180deg, var(--secondary), var(--primary));
+      transition: height 0.45s ease;
+    }
+    .bar-day { font-size: 11px; color: var(--text-dim); font-weight: 600; }
+    .bar-day.today { color: var(--primary-bright); font-weight: 700; }
+
+    /* Checkbox */
+    .check-btn {
+      width: 26px; height: 26px; border-radius: 8px; flex-shrink: 0;
+      border: 2px solid var(--border); background: transparent;
+      display: grid; place-items: center; cursor: pointer;
+      transition: all 0.16s ease; padding: 0;
+    }
+    .check-btn.checked {
+      background: var(--secondary); border-color: var(--secondary); color: var(--on-secondary);
+    }
+
+    /* Segmented Tabs */
+    .seg-tabs {
+      display: flex; gap: 6px; padding: 5px; border-radius: 16px;
+      background: var(--surface); border: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    .seg-tab {
+      flex: 1; min-height: 40px; padding: 0 12px; border: none; border-radius: 12px;
+      background: transparent; color: var(--text-dim);
+      font: 600 13px 'Plus Jakarta Sans', sans-serif;
+      cursor: pointer; white-space: nowrap; transition: all 0.16s;
+    }
+    .seg-tab.active { background: var(--primary); color: var(--on-primary); }
+
+    /* Calendar Grid */
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+    .cal-head { text-align: center; font-size: 11px; font-weight: 700; color: var(--text-muted); padding: 4px 0; }
+    .cal-cell {
+      aspect-ratio: 1; border-radius: 13px; border: 1px solid transparent;
+      background: var(--surface); color: var(--text);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      font: 600 13px 'JetBrains Mono', monospace; cursor: pointer;
+    }
+    .cal-cell.other { opacity: 0.25; }
+    .cal-cell.today { border-color: var(--secondary); }
+    .cal-cell.selected { background: var(--primary); color: var(--on-primary); border-color: var(--primary-bright); }
+    .cal-dots { display: flex; gap: 3px; height: 5px; }
+    .cal-dot { width: 5px; height: 5px; border-radius: 50%; }
+
+    /* AI Chat Bubbles */
+    .chat-list { display: flex; flex-direction: column; gap: 10px; max-height: 52vh; overflow-y: auto; padding-right: 2px; }
+    .bubble {
+      max-width: 90%; padding: 12px 14px; border-radius: 18px;
+      font-size: 14px; line-height: 1.5; word-wrap: break-word;
+    }
+    .bubble.user {
+      align-self: flex-end;
+      background: var(--primary); color: var(--on-primary);
+      border-bottom-right-radius: 6px;
+    }
+    .bubble.ai {
+      align-self: flex-start;
+      background: var(--card-elev); color: var(--text);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 6px;
+    }
+    .bubble img.preview { max-width: 180px; border-radius: 10px; display: block; margin-bottom: 8px; }
+
+    /* Quiz Options */
+    .quiz-opt {
+      width: 100%; text-align: left; padding: 12px 14px; border-radius: 13px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      font: 500 14px 'Plus Jakarta Sans', sans-serif; cursor: pointer;
+      transition: all 0.16s;
+    }
+    .quiz-opt.correct { background: rgba(16,232,178,0.18); border-color: var(--secondary); color: var(--secondary); }
+    .quiz-opt.wrong { background: rgba(255,92,124,0.18); border-color: var(--danger); color: var(--danger); }
+
+    /* Modal Backdrop */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 120;
+      background: rgba(4, 4, 10, 0.78); backdrop-filter: blur(8px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 500px; max-height: 88vh; overflow-y: auto;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 24px; padding: 20px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed; left: 50%; bottom: calc(88px + env(safe-area-inset-bottom));
+      transform: translateX(-50%) translateY(20px);
+      background: var(--card-elev); color: var(--text);
+      border: 1px solid var(--primary); border-radius: 14px;
+      padding: 11px 18px; font-size: 13px; font-weight: 600;
+      opacity: 0; pointer-events: none; z-index: 200;
+      transition: all 0.25s ease; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      max-width: calc(100vw - 32px); text-align: center;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Print Report Style */
+    @media print {
+      body { background: #fff !important; color: #111 !important; }
+      .side-rail, .bottom-dock-wrap, .no-print, #splash, #toast, .modal-backdrop { display: none !important; }
+      .main-viewport { max-width: 100% !important; padding: 0 !important; }
+      .card { background: #fff !important; border: 1px solid #ccc !important; color: #111 !important; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Splash Screen -->
+  <div id="splash">
+    <div class="splash-logo">📚</div>
+    <h1 style="margin-top:18px;letter-spacing:4px;font-size:28px;">STUDYFLOW</h1>
+    <p style="color:var(--primary-bright);margin:6px 0 16px;font-weight:600;">Plan Smart. Study Better.</p>
+    <span class="pill mint"><span class="dot" style="background:var(--secondary)"></span>WEB + FIREBASE + GEMINI AI</span>
+  </div>
+
+  <!-- Main Shell -->
+  <div class="app-shell">
+    <!-- Desktop / Tablet Side Rail -->
+    <aside class="side-rail">
+      <div class="rail-brand">
+        <div style="width:38px;height:38px;border-radius:12px;background:var(--primary-soft);border:1px solid var(--primary);display:grid;place-items:center;font-size:18px;">📚</div>
+        <div>
+          <div class="display-font" style="font-size:16px;font-weight:700;">StudyFlow</div>
+          <div style="font-size:11px;color:var(--text-dim);">Smart Study Studio</div>
+        </div>
+      </div>
+      <div id="rail-nav" class="stack-sm"></div>
+      <div style="margin-top:auto;padding-top:14px;border-top:1px solid var(--border);" id="rail-cloud-status"></div>
+    </aside>
+
+    <!-- Dynamic Screen Viewport -->
+    <main class="main-viewport" id="app-root"></main>
+  </div>
+
+  <!-- Mobile Floating Capsule Navigation -->
+  <div class="bottom-dock-wrap">
+    <nav class="bottom-dock" id="bottom-dock" aria-label="Main navigation"></nav>
+  </div>
+
+  <!-- Reusable Modal -->
+  <div class="modal-backdrop" id="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card" id="modal-body"></div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    /* =========================================================================
+       STUDYFLOW WEB EDITION (Mobile-First SPA + Firebase + Gemini 2.5 Flash)
+       - 100% functional offline via localStorage
+       - Optional Firebase Auth (Google Sign-In) + Cloud Firestore Sync/Backup
+       - Optional Gemini AI Study Assistant (Tutor Chat, Photo Q&A, Briefs, Quiz)
+       - Zero hardcoded secrets; safe HTML escaping throughout
+       ========================================================================= */
+
+    // Optional pre-fill for self-hosting (leave empty to configure in Settings UI)
+    const DEFAULT_FIREBASE_CONFIG = null;
+
+    const STORAGE_KEY = 'studyflow_web_workspace_v2';
+    const FB_CONFIG_KEY = 'studyflow_firebase_web_config';
+
+    const SUBJECT_COLORS = ['#8B5CF6','#10E8B2','#D946EF','#FFB03A','#38BDF8','#FF5C7C','#A78BFA','#2DD4BF'];
+    const DAY_BITS = [
+      { bit: 1, label: 'Mon', iso: 1 },
+      { bit: 2, label: 'Tue', iso: 2 },
+      { bit: 4, label: 'Wed', iso: 3 },
+      { bit: 8, label: 'Thu', iso: 4 },
+      { bit: 16, label: 'Fri', iso: 5 },
+      { bit: 32, label: 'Sat', iso: 6 },
+      { bit: 64, label: 'Sun', iso: 7 }
+    ];
+    const QUOTES = [
+      'Small daily progress compounds into extraordinary exam confidence.',
+      'Master one lecture completely rather than skimming five in a rush.',
+      'Consistency beats intensity—protect your daily study rhythm.',
+      'Your syllabus is just a map; every checked lecture moves you closer.',
+      'Clarity comes from action. Start today’s first lecture now.',
+      'Revise intentionally, rest deliberately, and trust your preparation.',
+      'Discipline is choosing what you want most over what you want now.'
+    ];
+
+    // --- Safe Utilities ---
+    function esc(v) {
+      return String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function safeHex(hex, fallback = '#8B5CF6') {
+      return /^#[0-9a-fA-F]{6}$/.test(String(hex || '')) ? hex : fallback;
+    }
+
+    function safeImageDataUrl(url) {
+      return typeof url === 'string' && /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(url) ? url : '';
+    }
+
+    function formatAiTextSafe(raw) {
+      let safe = esc(raw);
+      safe = safe.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+      safe = safe.replace(/`([^`]+)`/g, '<code class="mono" style="background:rgba(255,255,255,0.08);padding:1px 5px;border-radius:5px;">$1</code>');
+      safe = safe.replace(/\n/g, '<br>');
+      return safe;
+    }
+
+    function uid() {
+      return (crypto.randomUUID ? crypto.randomUUID() : 'id_' + Date.now() + '_' + Math.random().toString(36).slice(2, 9));
+    }
+
+    function todayIso() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function addDays(iso, delta) {
+      const [y, m, d] = iso.split('-').map(Number);
+      const dt = new Date(y, (m || 1) - 1, (d || 1) + delta);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    }
+
+    function daysBetween(fromIso, toIso) {
+      const [y1, m1, d1] = fromIso.split('-').map(Number);
+      const [y2, m2, d2] = toIso.split('-').map(Number);
+      const a = new Date(y1, m1 - 1, d1).getTime();
+      const b = new Date(y2, m2 - 1, d2).getTime();
+      return Math.round((b - a) / 86400000);
+    }
+
+    function dayOfWeekIso(iso) {
+      const [y, m, d] = iso.split('-').map(Number);
+      const dow = new Date(y, m - 1, d).getDay(); // 0=Sun..6=Sat
+      return dow === 0 ? 7 : dow;
+    }
+
+    function shortDate(iso) {
+      if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '';
+      const [y, m, d] = iso.split('-').map(Number);
+      return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    }
+
+    function quoteForDate(iso) {
+      let hash = 0;
+      for (const ch of iso) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+      return QUOTES[hash % QUOTES.length];
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => t.classList.remove('show'), 2800);
+    }
+
+    // --- Default State & Persistence ---
+    function createDefaultState() {
+      const today = todayIso();
+      const semId = uid();
+      return {
+        schemaVersion: 2,
+        profile: {
+          displayName: 'Scholar',
+          program: 'StudyFlow Workspace',
+          dailyLectureTarget: 4,
+          studyDaysMask: 63, // Mon-Sat
+          theme: 'obsidian',
+          streakDays: 0,
+          lastStudyDate: '',
+          examTitle: '',
+          examDate: ''
+        },
+        notifications: {
+          dailyPlan: true,
+          pendingLectures: true,
+          revisionsDue: true,
+          deadlines: true,
+          dailySummary: true,
+          missedTarget: true
+        },
+        semesters: [{
+          id: semId,
+          name: 'Current Semester',
+          startDate: today,
+          targetEndDate: addDays(today, 90),
+          examDate: '',
+          active: true,
+          archived: false,
+          createdAt: Date.now()
+        }],
+        subjects: [],
+        units: [],
+        chapters: [],
+        lectures: [],
+        dailyPlans: [],
+        plannedLectures: [],
+        tasks: [],
+        revisions: [],
+        notes: [],
+        bookmarks: [],
+        snapshots: [],
+        backups: []
+      };
+    }
+
+    let state = loadState();
+    const ui = {
+      tab: 'home',            // home | syllabus | planner | calendar | studio
+      studioSub: 'hub',       // hub | ai | revisions | analytics | notes | semesters | settings
+      viewingSemId: null,
+      expandedSubjects: new Set(),
+      expandedUnits: new Set(),
+      expandedChapters: new Set(),
+      calYear: new Date().getFullYear(),
+      calMonth: new Date().getMonth(),
+      selectedCalDate: todayIso(),
+      revFilter: 'pending',
+      notesTab: 'notes',
+      noteSearch: '',
+      aiTab: 'chat',          // chat | brief | quiz
+      aiMessages: [],
+      aiImageData: null,
+      aiImageMime: null,
+      aiLoading: false,
+      aiBriefOutput: '',
+      aiBriefSubjectId: '',
+      aiQuiz: null,
+      aiQuizAnswers: {}
+    };
+
+    // Runtime Firebase & Gemini Session State (keys never hardcoded)
+    const cloud = {
+      configured: false,
+      ready: false,
+      user: null,
+      syncing: false,
+      app: null,
+      auth: null,
+      db: null,
+      fbModules: null,
+      lastSyncAt: null,
+      error: ''
+    };
+    let geminiApiKey = '';
+
+    function sanitizeWorkspace(parsed) {
+      const def = createDefaultState();
+      if (!parsed || typeof parsed !== 'object') return def;
+      const p = parsed.profile || {};
+      return {
+        ...def,
+        schemaVersion: 2,
+        profile: {
+          displayName: String(p.displayName || 'Scholar').slice(0, 80),
+          program: String(p.program || 'StudyFlow Workspace').slice(0, 100),
+          dailyLectureTarget: Math.max(1, Math.min(50, Number(p.dailyLectureTarget) || 4)),
+          studyDaysMask: Math.max(1, Math.min(127, Number(p.studyDaysMask) || 63)),
+          theme: ['obsidian', 'emerald', 'solar'].includes(p.theme) ? p.theme : 'obsidian',
+          streakDays: Math.max(0, Math.floor(Number(p.streakDays) || 0)),
+          lastStudyDate: String(p.lastStudyDate || '').slice(0, 20),
+          examTitle: String(p.examTitle || '').slice(0, 120),
+          examDate: String(p.examDate || '').slice(0, 20)
+        },
+        notifications: { ...def.notifications, ...(parsed.notifications || {}) },
+        semesters: Array.isArray(parsed.semesters) && parsed.semesters.length ? parsed.semesters : def.semesters,
+        subjects: Array.isArray(parsed.subjects) ? parsed.subjects : [],
+        units: Array.isArray(parsed.units) ? parsed.units : [],
+        chapters: Array.isArray(parsed.chapters) ? parsed.chapters : [],
+        lectures: Array.isArray(parsed.lectures) ? parsed.lectures : [],
+        dailyPlans: Array.isArray(parsed.dailyPlans) ? parsed.dailyPlans : [],
+        plannedLectures: Array.isArray(parsed.plannedLectures) ? parsed.plannedLectures : [],
+        tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
+        revisions: Array.isArray(parsed.revisions) ? parsed.revisions : [],
+        notes: Array.isArray(parsed.notes) ? parsed.notes : [],
+        bookmarks: Array.isArray(parsed.bookmarks) ? parsed.bookmarks : [],
+        snapshots: Array.isArray(parsed.snapshots) ? parsed.snapshots : [],
+        backups: Array.isArray(parsed.backups)
+          ? parsed.backups.slice(0, 10).map(b => ({
+              id: String(b?.id || uid()),
+              label: String(b?.label || 'Backup').slice(0, 80),
+              recordCount: Math.max(0, Math.floor(Number(b?.recordCount) || 0)),
+              at: Number(b?.at) || Date.now()
+            }))
+          : []
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createDefaultState();
+        return sanitizeWorkspace(JSON.parse(raw));
+      } catch {
+        return createDefaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('Storage quota reached — export a JSON backup.');
+      }
+      applyTheme();
+    }
+
+    function applyTheme() {
+      const t = ['obsidian', 'emerald', 'solar'].includes(state.profile.theme) ? state.profile.theme : 'obsidian';
+      document.documentElement.setAttribute('data-theme', t);
+    }
+
+    function activeSemester() {
+      return state.semesters.find(s => s.active && !s.archived) || state.semesters[0];
+    }
+
+    function viewingSemester() {
+      if (ui.viewingSemId) {
+        const found = state.semesters.find(s => s.id === ui.viewingSemId);
+        if (found) return found;
+      }
+      return activeSemester();
+    }
+
+    function semData() {
+      const sem = viewingSemester();
+      const sid = sem ? sem.id : '';
+      const subjects = state.subjects.filter(x => x.semesterId === sid);
+      const units = state.units.filter(x => x.semesterId === sid);
+      const chapters = state.chapters.filter(x => x.semesterId === sid);
+      const lectures = state.lectures.filter(x => x.semesterId === sid);
+      const dailyPlans = state.dailyPlans.filter(x => x.semesterId === sid);
+      const planIds = new Set(dailyPlans.map(p => p.id));
+      const plannedLectures = state.plannedLectures.filter(x => planIds.has(x.dailyPlanId));
+      const tasks = state.tasks.filter(x => x.semesterId === sid);
+      const revisions = state.revisions.filter(x => x.semesterId === sid);
+      const notes = state.notes.filter(x => x.semesterId === sid);
+      const bookmarks = state.bookmarks.filter(x => x.semesterId === sid);
+      const snapshots = state.snapshots.filter(x => x.semesterId === sid);
+      return { sem, subjects, units, chapters, lectures, dailyPlans, plannedLectures, tasks, revisions, notes, bookmarks, snapshots };
+    }
+
+    function recordTodaySnapshot(semesterId) {
+      const today = todayIso();
+      const lecs = state.lectures.filter(l => l.semesterId === semesterId);
+      const revs = state.revisions.filter(r => r.semesterId === semesterId);
+      const completed = lecs.filter(l => l.completed).length;
+      const total = lecs.length;
+      const pct = total ? Math.round((completed / total) * 100) : 0;
+      const idx = state.snapshots.findIndex(s => s.semesterId === semesterId && s.snapshotDate === today);
+      const snap = {
+        id: `snap_${semesterId.slice(0, 8)}_${today}`,
+        semesterId,
+        snapshotDate: today,
+        completedLectures: completed,
+        totalLectures: total,
+        completedRevisions: revs.filter(r => r.completed).length,
+        progressPercent: pct
+      };
+      if (idx >= 0) state.snapshots[idx] = snap;
+      else state.snapshots.push(snap);
+    }
+
+    function updateStreak() {
+      const today = todayIso();
+      if (state.profile.lastStudyDate === today) return;
+      const yest = addDays(today, -1);
+      state.profile.streakDays = state.profile.lastStudyDate === yest ? (state.profile.streakDays || 0) + 1 : 1;
+      state.profile.lastStudyDate = today;
+    }
+
+    // --- Smart Lecture Planner Engine ---
+    function generateSmartPlan(force = true) {
+      const sem = activeSemester();
+      if (!sem) return { scheduled: 0, days: 0, dailyTarget: 0 };
+      const today = todayIso();
+
+      // Roll over incomplete past tasks
+      state.tasks.forEach(t => {
+        if (t.semesterId === sem.id && !t.completed && t.taskType === 'TASK' && t.dueDate < today) {
+          t.dueDate = today;
+        }
+      });
+
+      const existingToday = state.dailyPlans.find(p => p.semesterId === sem.id && p.planDate === today);
+      if (!force && existingToday) return { scheduled: 0, days: 0, dailyTarget: state.profile.dailyLectureTarget };
+
+      // Identify missed lectures from prior dates
+      const missedIds = new Set(
+        state.plannedLectures
+          .filter(pl => pl.planDate < today && !pl.completed)
+          .map(pl => pl.lectureId)
+      );
+
+      // Remove plans & planned lectures from today onward for this semester
+      const removePlanIds = new Set(
+        state.dailyPlans
+          .filter(p => p.semesterId === sem.id && p.planDate >= today)
+          .map(p => p.id)
+      );
+      state.dailyPlans = state.dailyPlans.filter(p => !removePlanIds.has(p.id));
+      state.plannedLectures = state.plannedLectures.filter(pl => !removePlanIds.has(pl.dailyPlanId));
+
+      const subjects = state.subjects.filter(s => s.semesterId === sem.id);
+      const subMap = new Map(subjects.map(s => [s.id, s]));
+      const prioRank = { HIGH: 0, MEDIUM: 1, LOW: 2 };
+
+      const pendingLectures = state.lectures
+        .filter(l => l.semesterId === sem.id && !l.completed)
+        .sort((a, b) => {
+          const sa = subMap.get(a.subjectId);
+          const sb = subMap.get(b.subjectId);
+          const pa = prioRank[sa?.priority || 'MEDIUM'] ?? 1;
+          const pb = prioRank[sb?.priority || 'MEDIUM'] ?? 1;
+          if (pa !== pb) return pa - pb;
+          const ma = missedIds.has(a.id) ? 0 : 1;
+          const mb = missedIds.has(b.id) ? 0 : 1;
+          if (ma !== mb) return ma - mb;
+          return (a.sortOrder || 0) - (b.sortOrder || 0);
+        });
+
+      if (!pendingLectures.length) {
+        saveState();
+        return { scheduled: 0, days: 0, dailyTarget: state.profile.dailyLectureTarget };
+      }
+
+      const mask = state.profile.studyDaysMask || 63;
+      const targetEnd = sem.targetEndDate && sem.targetEndDate >= today ? sem.targetEndDate : addDays(today, 60);
+      const spanDays = Math.max(1, Math.min(365, daysBetween(today, targetEnd) + 1));
+      const availableDays = [];
+      for (let i = 0; i < spanDays; i++) {
+        const d = addDays(today, i);
+        const bit = 1 << (dayOfWeekIso(d) - 1);
+        if ((mask & bit) !== 0) availableDays.push(d);
+      }
+      if (!availableDays.length) availableDays.push(today);
+
+      const minNeeded = Math.ceil(pendingLectures.length / availableDays.length);
+      const effectiveDaily = Math.max(state.profile.dailyLectureTarget || 4, minNeeded);
+
+      let cursor = 0;
+      let dayIdx = 0;
+      let daysUsed = 0;
+      while (cursor < pendingLectures.length && dayIdx < 400) {
+        const dateStr = dayIdx < availableDays.length
+          ? availableDays[dayIdx]
+          : (() => {
+              let next = addDays(availableDays[availableDays.length - 1], dayIdx - availableDays.length + 1);
+              while ((mask & (1 << (dayOfWeekIso(next) - 1))) === 0) next = addDays(next, 1);
+              return next;
+            })();
+        const slice = pendingLectures.slice(cursor, cursor + effectiveDaily);
+        const planId = uid();
+        state.dailyPlans.push({
+          id: planId,
+          semesterId: sem.id,
+          planDate: dateStr,
+          targetCount: slice.length,
+          completedCount: 0,
+          recalculated: true
+        });
+        slice.forEach((lec, idx) => {
+          state.plannedLectures.push({
+            id: uid(),
+            dailyPlanId: planId,
+            lectureId: lec.id,
+            subjectId: lec.subjectId,
+            planDate: dateStr,
+            completed: false,
+            carriedOver: missedIds.has(lec.id),
+            sortOrder: idx
+          });
+        });
+        cursor += slice.length;
+        dayIdx++;
+        daysUsed++;
+      }
+
+      recordTodaySnapshot(sem.id);
+      saveState();
+      return { scheduled: pendingLectures.length, days: daysUsed, dailyTarget: effectiveDaily };
+    }
+
+    function toggleLectureCompletion(lectureId, completed) {
+      const lec = state.lectures.find(l => l.id === lectureId);
+      if (!lec) return;
+      lec.completed = completed;
+      lec.completedAt = completed ? Date.now() : null;
+      state.plannedLectures.forEach(pl => {
+        if (pl.lectureId === lectureId) pl.completed = completed;
+      });
+      const today = todayIso();
+      const todayPlan = state.dailyPlans.find(p => p.semesterId === lec.semesterId && p.planDate === today);
+      if (todayPlan) {
+        todayPlan.completedCount = state.plannedLectures.filter(pl => pl.dailyPlanId === todayPlan.id && pl.completed).length;
+      }
+      if (completed) updateStreak();
+      recordTodaySnapshot(lec.semesterId);
+      saveState();
+      render();
+    }
+
+    // --- Syllabus Outline Parser (Text / PDF) ---
+    function parseSyllabusText(rawText) {
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const firstLine = lines[0] || 'Imported Subject';
+      const codeMatch = firstLine.match(/\b([A-Z]{2,5}\s?\d{3,4}[A-Z]?)\b/);
+      const draft = {
+        subjectName: firstLine.slice(0, 100),
+        subjectCode: codeMatch ? codeMatch[1] : '',
+        units: []
+      };
+      let currentUnit = null;
+      let currentChap = null;
+      const ensureUnit = () => {
+        if (!currentUnit) {
+          currentUnit = { title: 'Unit 1: Core Foundations', chapters: [] };
+          draft.units.push(currentUnit);
+        }
+      };
+      const ensureChap = () => {
+        ensureUnit();
+        if (!currentChap) {
+          currentChap = { title: 'Chapter 1: Topics', lectures: [] };
+          currentUnit.chapters.push(currentChap);
+        }
+      };
+
+      lines.slice(1).forEach(line => {
+        if (/^(unit|module|part|section)\s*[\dIVX]+[:.\-\s]/i.test(line)) {
+          currentUnit = { title: line.slice(0, 140), chapters: [] };
+          draft.units.push(currentUnit);
+          currentChap = null;
+        } else if (/^(chapter|ch\.|topic)\s*[\dIVX]+[:.\-\s]/i.test(line)) {
+          ensureUnit();
+          currentChap = { title: line.slice(0, 140), lectures: [] };
+          currentUnit.chapters.push(currentChap);
+        } else {
+          ensureChap();
+          const cleaned = line.replace(/^[-*•\d.)\s]+/, '').trim();
+          if (cleaned.length > 1) currentChap.lectures.push(cleaned.slice(0, 180));
+        }
+      });
+
+      if (!draft.units.length) {
+        draft.units.push({
+          title: 'Unit 1',
+          chapters: [{ title: 'Chapter 1', lectures: [firstLine] }]
+        });
+      }
+      return draft;
+    }
+
+    // --- Firebase Integration (Dynamic Modular v11 SDK) ---
+    function getSavedFirebaseConfig() {
+      try {
+        const raw = localStorage.getItem(FB_CONFIG_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch {}
+      return DEFAULT_FIREBASE_CONFIG;
+    }
+
+    async function initFirebaseIfConfigured(silent = true) {
+      const cfg = getSavedFirebaseConfig();
+      if (!cfg || !cfg.apiKey || !cfg.projectId) {
+        cloud.configured = false;
+        cloud.ready = false;
+        return false;
+      }
+      cloud.configured = true;
+      try {
+        if (!cloud.fbModules) {
+          const [appMod, authMod, fsMod] = await Promise.all([
+            import('https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js'),
+            import('https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js'),
+            import('https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js')
+          ]);
+          cloud.fbModules = { appMod, authMod, fsMod };
+        }
+        const { appMod, authMod, fsMod } = cloud.fbModules;
+        const existing = appMod.getApps().find(a => a.name === 'studyflow_web');
+        cloud.app = existing || appMod.initializeApp(cfg, 'studyflow_web');
+        cloud.auth = authMod.getAuth(cloud.app);
+        cloud.db = cfg.databaseId
+          ? fsMod.getFirestore(cloud.app, cfg.databaseId)
+          : fsMod.getFirestore(cloud.app);
+        cloud.ready = true;
+        cloud.error = '';
+
+        authMod.onAuthStateChanged(cloud.auth, user => {
+          cloud.user = user || null;
+          if (user && user.displayName && state.profile.displayName === 'Scholar') {
+            state.profile.displayName = user.displayName;
+            saveState();
+          }
+          render();
+        });
+        if (!silent) showToast('Firebase connected! Ready for Google Sign-In & Cloud Sync.');
+        render();
+        return true;
+      } catch (err) {
+        cloud.ready = false;
+        cloud.error = err?.message || 'Failed to initialize Firebase SDK (check internet & config).';
+        if (!silent) showToast(cloud.error);
+        render();
+        return false;
+      }
+    }
+
+    async function signInWithGoogleFirebase() {
+      if (location.protocol === 'file:') {
+        showToast('Host this HTML file on GitHub Pages, Netlify, or localhost for Google Sign-In.');
+        return;
+      }
+      if (!cloud.ready) {
+        const ok = await initFirebaseIfConfigured(false);
+        if (!ok) return;
+      }
+      try {
+        const { authMod } = cloud.fbModules;
+        const provider = new authMod.GoogleAuthProvider();
+        await authMod.signInWithPopup(cloud.auth, provider);
+        showToast('Signed in with Google!');
+        await syncFirestoreCloud('sync');
+      } catch (err) {
+        showToast('Google Sign-In error: ' + (err?.message || 'Cancelled'));
+      }
+    }
+
+    async function signOutFirebase() {
+      if (!cloud.auth || !cloud.fbModules) return;
+      await cloud.fbModules.authMod.signOut(cloud.auth);
+      cloud.user = null;
+      showToast('Signed out. Local workspace stays saved.');
+      render();
+    }
+
+    async function syncFirestoreCloud(mode = 'sync') {
+      if (!cloud.ready || !cloud.user || !cloud.db) {
+        showToast('Connect Firebase & sign in with Google first.');
+        return;
+      }
+      cloud.syncing = true;
+      render();
+      try {
+        const { fsMod } = cloud.fbModules;
+        const ref = fsMod.doc(cloud.db, 'users', cloud.user.uid, 'studyflow', 'workspace');
+        if (mode === 'restore') {
+          const snap = await fsMod.getDoc(ref);
+          if (!snap.exists()) {
+            showToast('No cloud backup found yet for this account.');
+          } else {
+            const payload = snap.data().payload;
+            if (payload) {
+              state = sanitizeWorkspace(JSON.parse(payload));
+              saveState();
+              showToast('Cloud workspace restored!');
+            }
+          }
+        } else {
+          const totalRecords = state.semesters.length + state.subjects.length + state.lectures.length + state.notes.length + state.tasks.length;
+          state.backups.unshift({
+            id: uid(),
+            label: mode === 'backup' ? 'Cloud Backup' : 'Cloud Sync',
+            recordCount: totalRecords,
+            at: Date.now()
+          });
+          state.backups = state.backups.slice(0, 10);
+          await fsMod.setDoc(ref, {
+            payload: JSON.stringify(state),
+            updatedAt: Date.now(),
+            email: cloud.user.email || ''
+          });
+          cloud.lastSyncAt = Date.now();
+          saveState();
+          showToast(`Cloud ${mode === 'backup' ? 'backup' : 'sync'} complete (${totalRecords} records)!`);
+        }
+      } catch (err) {
+        showToast('Cloud sync failed: ' + (err?.message || 'Check Firestore rules & network'));
+      } finally {
+        cloud.syncing = false;
+        render();
+      }
+    }
+
+    // --- Gemini 2.5 Flash REST API ---
+    function buildSyllabusContext() {
+      const d = semData();
+      const subSummary = d.subjects.slice(0, 12).map(s => {
+        const lecs = d.lectures.filter(l => l.subjectId === s.id);
+        const done = lecs.filter(l => l.completed).length;
+        return `- ${s.name}${s.code ? ` (${s.code})` : ''} [${s.priority}]: ${done}/${lecs.length} lectures done`;
+      }).join('\n');
+      const examInfo = state.profile.examDate ? `Upcoming exam: ${state.profile.examTitle || 'Exam'} on ${state.profile.examDate}.` : '';
+      return `You are StudyFlow's concise, encouraging AI Study Tutor.
+Active Semester: ${d.sem?.name || 'Current Semester'}
+Subjects & Progress:
+${subSummary || '(No subjects added yet)'}
+${examInfo}
+Answer clearly with bullet points, key concepts, and practical study explanations.`;
+    }
+
+    async function callGemini({ contents, systemInstruction, jsonSchema = null }) {
+      if (!geminiApiKey) {
+        throw new Error('Add your Gemini API key in Studio → Settings (or AI Setup bar) to use Gemini AI.');
+      }
+      const body = {
+        contents,
+        systemInstruction: { parts: [{ text: systemInstruction }] }
+      };
+      if (jsonSchema) {
+        body.generationConfig = {
+          responseMimeType: 'application/json',
+          responseSchema: jsonSchema
+        };
+      }
+      const resp = await fetch(
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': geminiApiKey
+          },
+          body: JSON.stringify(body)
+        }
+      );
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data?.error?.message || `Gemini API error (${resp.status})`);
+      }
+      const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+      if (!text) throw new Error('Empty response from Gemini.');
+      return text;
+    }
+
+    // --- Icons (Inline crisp SVGs) ---
+    const ICONS = {
+      home: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>`,
+      syllabus: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`,
+      planner: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>`,
+      calendar: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
+      studio: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
+      check: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`
+    };
+
+    const NAV_ITEMS = [
+      { id: 'home', label: 'Home', icon: ICONS.home },
+      { id: 'syllabus', label: 'Syllabus', icon: ICONS.syllabus },
+      { id: 'planner', label: 'Planner', icon: ICONS.planner },
+      { id: 'calendar', label: 'Calendar', icon: ICONS.calendar },
+      { id: 'studio', label: 'Studio', icon: ICONS.studio }
+    ];
+
+    // --- Modal System ---
+    function openModal(html) {
+      const mb = document.getElementById('modal-body');
+      mb.innerHTML = html;
+      document.getElementById('modal-backdrop').classList.add('open');
+    }
+    function closeModal() {
+      document.getElementById('modal-backdrop').classList.remove('open');
+      document.getElementById('modal-body').innerHTML = '';
+    }
+    document.getElementById('modal-backdrop').addEventListener('click', e => {
+      if (e.target.id === 'modal-backdrop') closeModal();
+    });
+
+    // --- Render Navigation ---
+    function renderNav() {
+      const dock = document.getElementById('bottom-dock');
+      const rail = document.getElementById('rail-nav');
+      dock.innerHTML = NAV_ITEMS.map(item => `
+        <button class="dock-btn ${ui.tab === item.id ? 'active' : ''}" data-nav="${item.id}" aria-label="${item.label}">
+          ${item.icon}<span>${item.label}</span>
+        </button>
+      `).join('');
+      rail.innerHTML = NAV_ITEMS.map(item => `
+        <button class="rail-btn ${ui.tab === item.id ? 'active' : ''}" data-nav="${item.id}">
+          <span style="width:20px;height:20px;display:inline-flex;">${item.icon}</span>
+          <span>${item.label}</span>
+        </button>
+      `).join('');
+
+      const railStatus = document.getElementById('rail-cloud-status');
+      railStatus.innerHTML = `
+        <div class="stack-sm">
+          <span class="pill ${cloud.user ? 'mint' : 'violet'}">
+            <span class="dot" style="background:${cloud.user ? 'var(--secondary)' : 'var(--primary)'}"></span>
+            ${cloud.user ? 'CLOUD SYNCED' : 'LOCAL + CLOUD READY'}
+          </span>
+          <span class="pill ${geminiApiKey ? 'mint' : ''}">
+            ✨ ${geminiApiKey ? 'GEMINI AI ACTIVE' : 'AI KEY NOT SET'}
+          </span>
+        </div>
+      `;
+    }
+
+    // --- Screen Renderers ---
+    function renderHome() {
+      const d = semData();
+      const today = todayIso();
+      const totalLecs = d.lectures.length;
+      const doneLecs = d.lectures.filter(l => l.completed).length;
+      const pendingLecs = totalLecs - doneLecs;
+      const overallPct = totalLecs ? Math.round((doneLecs / totalLecs) * 100) : 0;
+      const todayPlan = d.plannedLectures.filter(pl => pl.planDate === today);
+      const doneToday = todayPlan.filter(pl => pl.completed).length;
+      const ringPct = todayPlan.length ? Math.round((doneToday / todayPlan.length) * 100) : overallPct;
+
+      const circumference = 2 * Math.PI * 52;
+      const dashOffset = circumference * (1 - ringPct / 100);
+
+      const pendingRevs = d.revisions.filter(r => !r.completed);
+      const todayTasks = d.tasks.filter(t => !t.completed && t.dueDate <= today);
+      const deadlines = d.tasks.filter(t => !t.completed && t.taskType !== 'TASK' && t.dueDate >= today)
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+
+      const examDate = state.profile.examDate || d.sem?.examDate || '';
+      const examDays = examDate ? daysBetween(today, examDate) : null;
+
+      // 7-day momentum chart
+      const snapMap = new Map(d.snapshots.map(s => [s.snapshotDate, s]));
+      const bars = [];
+      for (let back = 6; back >= 0; back--) {
+        const dt = addDays(today, -back);
+        const dayLbl = new Date(dt + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short' });
+        let val = 0;
+        if (dt === today) {
+          const prev = snapMap.get(addDays(dt, -1))?.completedLectures || 0;
+          const cur = snapMap.get(dt)?.completedLectures || doneLecs;
+          val = Math.max(doneToday, Math.max(0, cur - prev));
+        } else {
+          const cur = snapMap.get(dt)?.completedLectures || 0;
+          const prev = snapMap.get(addDays(dt, -1))?.completedLectures || 0;
+          val = Math.max(0, cur - prev);
+        }
+        bars.push({ dayLbl, val, isToday: back === 0 });
+      }
+      const maxBar = Math.max(4, ...bars.map(b => b.val));
+
+      return `
+        <div class="stack">
+          <!-- Header -->
+          <div class="row-between">
+            <div style="min-width:0;">
+              <div class="row-wrap" style="margin-bottom:5px;">
+                <span class="pill ${cloud.user ? 'mint' : 'violet'}">
+                  <span class="dot" style="background:${cloud.user ? 'var(--secondary)' : 'var(--primary)'}"></span>
+                  ${cloud.user ? 'FIREBASE SYNC' : 'OFFLINE READY'}
+                </span>
+                <span style="font-size:12px;color:var(--text-dim);font-weight:600;">${esc(d.sem?.name || 'StudyFlow')}</span>
+              </div>
+              <h1 style="font-size:26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                Hi, ${esc((state.profile.displayName || 'Scholar').split(' ')[0])}
+              </h1>
+            </div>
+            <div class="row">
+              <span class="pill amber">🔥 ${state.profile.streakDays || 0}d</span>
+              <button class="btn-icon" data-action="open-studio-sub" data-sub="settings" aria-label="Settings">⚙️</button>
+            </div>
+          </div>
+
+          ${d.sem?.archived ? `
+            <div class="card" style="border-color:var(--amber);background:rgba(255,176,58,0.1);padding:12px 14px;">
+              <div style="font-size:13px;">📦 Viewing archived semester <strong>${esc(d.sem.name)}</strong>. Open Semester Manager in Studio to switch back.</div>
+            </div>
+          ` : ''}
+
+          <!-- Hero Momentum Card -->
+          <div class="card glow">
+            <div class="row" style="gap:18px;align-items:center;">
+              <div class="ring-wrap">
+                <svg viewBox="0 0 124 124">
+                  <defs>
+                    <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="var(--primary)"/>
+                      <stop offset="100%" stop-color="var(--secondary)"/>
+                    </linearGradient>
+                  </defs>
+                  <circle cx="62" cy="62" r="52" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="11"/>
+                  <circle cx="62" cy="62" r="52" fill="none" stroke="url(#ringGrad)" stroke-width="11"
+                    stroke-linecap="round" stroke-dasharray="${circumference}" stroke-dashoffset="${dashOffset}"/>
+                </svg>
+                <div class="ring-center">
+                  <span class="ring-pct">${ringPct}%</span>
+                  <span class="ring-lbl">${todayPlan.length ? 'Today' : 'Syllabus'}</span>
+                </div>
+              </div>
+              <div class="stack-sm" style="flex:1;min-width:0;">
+                <h2 style="font-size:20px;">Daily Momentum</h2>
+                <div style="font-size:13px;color:var(--text-dim);">
+                  ${todayPlan.length
+                    ? `${doneToday} of ${todayPlan.length} planned lectures completed today`
+                    : `${doneLecs} of ${totalLecs} syllabus lectures finished`}
+                </div>
+                <div class="row-wrap" style="margin-top:4px;">
+                  <button class="btn btn-tonal btn-sm" data-action="quick-plan">
+                    ${todayPlan.length ? 'View Today’s Plan →' : 'Generate Smart Plan →'}
+                  </button>
+                  <button class="btn btn-outline btn-sm" data-action="open-studio-sub" data-sub="ai">✨ Ask Gemini AI</button>
+                </div>
+              </div>
+            </div>
+            <div style="margin-top:16px;">
+              <div class="row-between" style="font-size:11px;margin-bottom:6px;">
+                <span style="color:var(--text-dim);font-weight:700;letter-spacing:0.6px;">OVERALL SYLLABUS COMPLETION</span>
+                <span class="mono" style="color:var(--secondary);font-weight:700;">${overallPct}% (${doneLecs}/${totalLecs})</span>
+              </div>
+              <div class="progress-track"><div class="progress-fill" style="width:${overallPct}%"></div></div>
+            </div>
+          </div>
+
+          <!-- Exam Countdown (only if set) -->
+          ${examDays !== null ? `
+            <div class="card" style="border-color:rgba(255,92,124,0.48);background:rgba(255,92,124,0.1);">
+              <div class="row-between">
+                <div class="row">
+                  <div style="width:42px;height:42px;border-radius:13px;background:rgba(255,92,124,0.2);display:grid;place-items:center;font-size:20px;">🎯</div>
+                  <div>
+                    <div style="font-weight:700;font-size:15px;">${esc(state.profile.examTitle || 'Upcoming Exam')}</div>
+                    <div style="font-size:12px;color:var(--text-dim);">${esc(shortDate(examDate))}</div>
+                  </div>
+                </div>
+                <span class="pill danger">${examDays > 0 ? `${examDays}d left` : examDays === 0 ? 'Today!' : 'Done'}</span>
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Bento Quick Workspace -->
+          <div class="stack-sm">
+            <h3 style="font-size:17px;">Quick Workspace</h3>
+            <div class="grid-2">
+              <div class="card clickable" data-action="open-studio-sub" data-sub="ai">
+                <div style="font-size:22px;margin-bottom:8px;">✨</div>
+                <div style="font-weight:700;font-size:15px;">Gemini AI Tutor</div>
+                <div style="font-size:12px;color:var(--text-dim);">Chat, photo Q&amp;A, briefs &amp; quiz</div>
+              </div>
+              <div class="card clickable" data-nav="syllabus">
+                <div style="font-size:22px;margin-bottom:8px;">📖</div>
+                <div style="font-weight:700;font-size:15px;">Syllabus Tree</div>
+                <div style="font-size:12px;color:var(--text-dim);">${d.subjects.length} subjects • ${totalLecs} lectures</div>
+              </div>
+              <div class="card clickable" data-action="open-studio-sub" data-sub="revisions">
+                <div style="font-size:22px;margin-bottom:8px;">🔁</div>
+                <div style="font-weight:700;font-size:15px;">Revisions</div>
+                <div style="font-size:12px;color:var(--text-dim);">${pendingRevs.length} pending • ${d.revisions.length - pendingRevs.length} done</div>
+              </div>
+              <div class="card clickable" data-action="open-studio-sub" data-sub="analytics">
+                <div style="font-size:22px;margin-bottom:8px;">📊</div>
+                <div style="font-weight:700;font-size:15px;">Analytics &amp; PDF</div>
+                <div style="font-size:12px;color:var(--text-dim);">Progress reports &amp; export</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Progress Metrics -->
+          <div class="stack-sm">
+            <div class="row-between">
+              <h3 style="font-size:17px;">Progress Snapshot</h3>
+              <button class="btn btn-ghost btn-sm" data-nav="syllabus">Manage</button>
+            </div>
+            <div class="grid-2">
+              <div class="card">
+                <div style="font-size:12px;color:var(--text-dim);">Completed</div>
+                <div class="mono" style="font-size:28px;font-weight:700;color:var(--secondary);margin-top:4px;">${doneLecs}</div>
+              </div>
+              <div class="card">
+                <div style="font-size:12px;color:var(--text-dim);">Pending</div>
+                <div class="mono" style="font-size:28px;font-weight:700;color:var(--amber);margin-top:4px;">${pendingLecs}</div>
+              </div>
+            </div>
+            <div class="grid-3">
+              <div class="card" style="text-align:center;padding:12px;">
+                <div class="mono" style="font-size:20px;font-weight:700;color:var(--primary-bright);">${d.subjects.length}</div>
+                <div style="font-size:11px;color:var(--text-dim);">Subjects</div>
+              </div>
+              <div class="card" style="text-align:center;padding:12px;">
+                <div class="mono" style="font-size:20px;font-weight:700;color:var(--secondary);">${d.units.length}</div>
+                <div style="font-size:11px;color:var(--text-dim);">Units</div>
+              </div>
+              <div class="card" style="text-align:center;padding:12px;">
+                <div class="mono" style="font-size:20px;font-weight:700;color:var(--tertiary);">${d.chapters.length}</div>
+                <div style="font-size:11px;color:var(--text-dim);">Chapters</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 7-Day Momentum -->
+          <div class="card">
+            <div class="row-between">
+              <div>
+                <h3 style="font-size:17px;">7-Day Momentum</h3>
+                <div style="font-size:12px;color:var(--text-dim);">Lectures completed per day</div>
+              </div>
+              <button class="btn btn-ghost btn-sm" data-action="open-studio-sub" data-sub="analytics">Reports</button>
+            </div>
+            <div class="bar-chart">
+              ${bars.map(b => {
+                const h = Math.max(8, Math.round((b.val / maxBar) * 100));
+                return `
+                  <div class="bar-col">
+                    <span class="bar-val ${b.val > 0 ? 'has' : ''}">${b.val}</span>
+                    <div class="bar-track"><div class="bar-fill" style="height:${b.val > 0 ? h : 0}%"></div></div>
+                    <span class="bar-day ${b.isToday ? 'today' : ''}">${b.dayLbl}</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Today's Tasks -->
+          <div class="stack-sm">
+            <div class="row-between">
+              <h3 style="font-size:17px;">Today’s Tasks</h3>
+              <button class="btn btn-ghost btn-sm" data-nav="calendar">Calendar</button>
+            </div>
+            ${todayTasks.length ? todayTasks.slice(0, 5).map(t => `
+              <div class="card" style="padding:12px 14px;">
+                <div class="row-between">
+                  <div class="row" style="min-width:0;flex:1;">
+                    <button class="check-btn ${t.completed ? 'checked' : ''}" data-action="toggle-task" data-id="${esc(t.id)}" aria-label="Complete task">${t.completed ? ICONS.check : ''}</button>
+                    <div style="min-width:0;">
+                      <div style="font-weight:600;font-size:14px;">${esc(t.title)}</div>
+                      <div style="font-size:12px;color:var(--text-dim);">Due ${esc(shortDate(t.dueDate))}</div>
+                    </div>
+                  </div>
+                  <span class="pill ${t.priority === 'HIGH' ? 'danger' : t.priority === 'LOW' ? 'mint' : 'amber'}">${esc(t.priority)}</span>
+                </div>
+              </div>
+            `).join('') : `
+              <div class="card" style="color:var(--text-dim);font-size:13px;">✅ No pending tasks due today. Stay focused on your planned lectures!</div>
+            `}
+          </div>
+
+          <!-- Upcoming Deadlines -->
+          <div class="stack-sm">
+            <div class="row-between">
+              <h3 style="font-size:17px;">Upcoming Deadlines</h3>
+              <button class="btn btn-ghost btn-sm" data-nav="calendar">Add</button>
+            </div>
+            ${deadlines.length ? deadlines.slice(0, 4).map(dl => {
+              const left = daysBetween(today, dl.dueDate);
+              return `
+                <div class="card" style="padding:12px 14px;">
+                  <div class="row-between">
+                    <div>
+                      <div style="font-weight:600;font-size:14px;">${esc(dl.title)}</div>
+                      <div style="font-size:12px;color:var(--text-dim);">${esc(dl.taskType)} • ${esc(shortDate(dl.dueDate))}</div>
+                    </div>
+                    <span class="pill ${left <= 2 ? 'danger' : 'violet'}">${left === 0 ? 'Today' : `${left}d left`}</span>
+                  </div>
+                </div>
+              `;
+            }).join('') : `
+              <div class="card" style="color:var(--text-dim);font-size:13px;">📅 No upcoming exams or deadlines yet. Add milestones in Calendar.</div>
+            `}
+          </div>
+
+          <!-- Daily Quote -->
+          <div class="card">
+            <div style="font-size:11px;font-weight:700;letter-spacing:0.8px;color:var(--secondary);margin-bottom:6px;">DAILY FOCUS QUOTE</div>
+            <div style="font-size:14px;font-weight:500;line-height:1.5;">“${esc(quoteForDate(today))}”</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSyllabus() {
+      const d = semData();
+      const bmLectureIds = new Set(d.bookmarks.map(b => b.lectureId));
+
+      return `
+        <div class="stack">
+          <div class="row-between">
+            <div>
+              <h1 style="font-size:24px;">Syllabus</h1>
+              <div style="font-size:13px;color:var(--text-dim);">${esc(d.sem?.name || '')} • ${d.subjects.length} subjects • ${d.lectures.length} lectures</div>
+            </div>
+            <div class="row">
+              <button class="btn btn-outline btn-sm" data-action="modal-import-syllabus">📄 Import</button>
+              <button class="btn btn-primary btn-sm" data-action="modal-add-subject">+ Subject</button>
+            </div>
+          </div>
+
+          ${!d.subjects.length ? `
+            <div class="card" style="text-align:center;padding:34px 18px;">
+              <div style="font-size:38px;margin-bottom:10px;">📚</div>
+              <h3>Build Your Syllabus Hierarchy</h3>
+              <p style="color:var(--text-dim);font-size:13px;max-width:360px;margin:8px auto 18px;">
+                Organize subjects into Units → Chapters → Lectures, or import your syllabus outline automatically.
+              </p>
+              <div class="row-wrap" style="justify-content:center;">
+                <button class="btn btn-primary" data-action="modal-add-subject">+ Add First Subject</button>
+                <button class="btn btn-tonal" data-action="modal-import-syllabus">📄 Paste / Import Syllabus</button>
+              </div>
+            </div>
+          ` : d.subjects.map(sub => {
+            const subUnits = d.units.filter(u => u.subjectId === sub.id);
+            const subLecs = d.lectures.filter(l => l.subjectId === sub.id);
+            const done = subLecs.filter(l => l.completed).length;
+            const pct = subLecs.length ? Math.round((done / subLecs.length) * 100) : 0;
+            const openSub = ui.expandedSubjects.has(sub.id);
+            const color = safeHex(sub.colorHex);
+
+            return `
+              <div class="card" style="border-left:4px solid ${color};">
+                <div class="row-between" style="cursor:pointer;" data-action="toggle-expand-sub" data-id="${esc(sub.id)}">
+                  <div style="min-width:0;flex:1;">
+                    <div class="row-wrap">
+                      <span style="font-weight:700;font-size:16px;">${esc(sub.name)}</span>
+                      ${sub.code ? `<span class="pill">${esc(sub.code)}</span>` : ''}
+                      <span class="pill ${sub.priority === 'HIGH' ? 'danger' : sub.priority === 'LOW' ? 'mint' : 'amber'}">${esc(sub.priority)}</span>
+                    </div>
+                    <div style="font-size:12px;color:var(--text-dim);margin-top:4px;">
+                      ${subUnits.length} units • ${done}/${subLecs.length} lectures (${pct}%)
+                    </div>
+                  </div>
+                  <div class="row">
+                    <span class="mono" style="font-weight:700;color:${color};">${pct}%</span>
+                    <span>${openSub ? '▾' : '▸'}</span>
+                  </div>
+                </div>
+                <div class="progress-track" style="margin-top:10px;"><div class="progress-fill" style="width:${pct}%;background:${color};"></div></div>
+
+                ${openSub ? `
+                  <div class="stack-sm" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+                    <div class="row-wrap">
+                      <button class="btn btn-tonal btn-sm" data-action="modal-add-unit" data-subid="${esc(sub.id)}">+ Unit</button>
+                      <button class="btn btn-outline btn-sm" data-action="modal-edit-subject" data-id="${esc(sub.id)}">Edit</button>
+                      <button class="btn btn-danger btn-sm" data-action="delete-subject" data-id="${esc(sub.id)}">Delete</button>
+                    </div>
+
+                    ${!subUnits.length ? `<div style="font-size:12px;color:var(--text-muted);padding:6px 0;">No units yet. Tap + Unit to start.</div>` :
+                      subUnits.map(unit => {
+                        const chaps = d.chapters.filter(c => c.unitId === unit.id);
+                        const openUnit = ui.expandedUnits.has(unit.id);
+                        return `
+                          <div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:12px;">
+                            <div class="row-between" style="cursor:pointer;" data-action="toggle-expand-unit" data-id="${esc(unit.id)}">
+                              <div style="font-weight:700;font-size:14px;">📁 ${esc(unit.title)} <span style="font-weight:500;color:var(--text-dim);font-size:12px;">(${chaps.length} ch)</span></div>
+                              <div class="row">
+                                <button class="btn btn-ghost btn-sm" data-action="modal-add-chapter" data-subid="${esc(sub.id)}" data-unitid="${esc(unit.id)}">+ Chap</button>
+                                <button class="btn btn-ghost btn-sm" style="color:var(--danger);" data-action="delete-unit" data-id="${esc(unit.id)}">✕</button>
+                              </div>
+                            </div>
+                            ${openUnit ? `
+                              <div class="stack-sm" style="margin-top:10px;">
+                                ${!chaps.length ? `<div style="font-size:12px;color:var(--text-muted);">No chapters yet.</div>` :
+                                  chaps.map(chap => {
+                                    const lecs = d.lectures.filter(l => l.chapterId === chap.id);
+                                    const openChap = ui.expandedChapters.has(chap.id);
+                                    return `
+                                      <div style="background:var(--card);border:1px solid var(--border);border-radius:13px;padding:10px;">
+                                        <div class="row-between" style="cursor:pointer;" data-action="toggle-expand-chap" data-id="${esc(chap.id)}">
+                                          <div style="font-weight:600;font-size:13px;">📑 ${esc(chap.title)} <span style="color:var(--text-dim);">(${lecs.filter(l => l.completed).length}/${lecs.length})</span></div>
+                                          <div class="row">
+                                            <button class="btn btn-ghost btn-sm" data-action="modal-add-lecture" data-subid="${esc(sub.id)}" data-unitid="${esc(unit.id)}" data-chapid="${esc(chap.id)}">+ Lec</button>
+                                            <button class="btn btn-ghost btn-sm" style="color:var(--danger);" data-action="delete-chap" data-id="${esc(chap.id)}">✕</button>
+                                          </div>
+                                        </div>
+                                        ${openChap ? `
+                                          <div class="stack-sm" style="margin-top:8px;">
+                                            ${!lecs.length ? `<div style="font-size:12px;color:var(--text-muted);">No lectures yet.</div>` :
+                                              lecs.map(lec => {
+                                                const isBm = bmLectureIds.has(lec.id);
+                                                return `
+                                                  <div class="row-between" style="padding:7px 8px;border-radius:10px;background:var(--surface);">
+                                                    <div class="row" style="min-width:0;flex:1;">
+                                                      <button class="check-btn ${lec.completed ? 'checked' : ''}" data-action="toggle-lecture" data-id="${esc(lec.id)}" aria-label="Toggle lecture">${lec.completed ? ICONS.check : ''}</button>
+                                                      <div style="min-width:0;">
+                                                        <div style="font-size:13px;font-weight:600;${lec.completed ? 'text-decoration:line-through;opacity:0.6;' : ''}">${esc(lec.title)}</div>
+                                                        ${lec.durationLabel || lec.description ? `<div style="font-size:11px;color:var(--text-dim);">${esc([lec.durationLabel, lec.description].filter(Boolean).join(' • '))}</div>` : ''}
+                                                      </div>
+                                                    </div>
+                                                    <div class="row" style="gap:4px;">
+                                                      <button class="btn btn-ghost btn-sm" data-action="toggle-bookmark" data-id="${esc(lec.id)}" title="Bookmark">${isBm ? '🔖' : '☆'}</button>
+                                                      <button class="btn btn-ghost btn-sm" data-action="modal-schedule-rev" data-id="${esc(lec.id)}" title="Schedule revision">🔁</button>
+                                                      <button class="btn btn-ghost btn-sm" style="color:var(--danger);" data-action="delete-lecture" data-id="${esc(lec.id)}" title="Delete">✕</button>
+                                                    </div>
+                                                  </div>
+                                                `;
+                                              }).join('')
+                                            }
+                                          </div>
+                                        ` : ''}
+                                      </div>
+                                    `;
+                                  }).join('')
+                                }
+                              </div>
+                            ` : ''}
+                          </div>
+                        `;
+                      }).join('')
+                    }
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderPlanner() {
+      const d = semData();
+      const today = todayIso();
+      const lecMap = new Map(d.lectures.map(l => [l.id, l]));
+      const subMap = new Map(d.subjects.map(s => [s.id, s]));
+      const todayItems = d.plannedLectures.filter(pl => pl.planDate === today);
+      const futurePlans = d.dailyPlans.filter(p => p.planDate > today).sort((a, b) => a.planDate.localeCompare(b.planDate)).slice(0, 10);
+
+      return `
+        <div class="stack">
+          <div class="row-between">
+            <div>
+              <h1 style="font-size:24px;">Smart Planner</h1>
+              <div style="font-size:13px;color:var(--text-dim);">Priority-weighted daily lecture schedule</div>
+            </div>
+            <button class="btn btn-primary btn-sm" data-action="recalculate-plan">⚡ Recalculate</button>
+          </div>
+
+          <!-- Planner Controls -->
+          <div class="card">
+            <div class="row-between" style="margin-bottom:12px;">
+              <div>
+                <div style="font-weight:700;font-size:14px;">Daily Lecture Target</div>
+                <div style="font-size:12px;color:var(--text-dim);">Target completion: ${esc(d.sem?.targetEndDate || '')}</div>
+              </div>
+              <div class="row">
+                <button class="btn-icon" data-action="daily-target-delta" data-delta="-1">−</button>
+                <span class="mono" style="font-size:20px;font-weight:700;color:var(--secondary);min-width:28px;text-align:center;">${state.profile.dailyLectureTarget}</span>
+                <button class="btn-icon" data-action="daily-target-delta" data-delta="1">+</button>
+              </div>
+            </div>
+            <div style="font-size:12px;color:var(--text-dim);margin-bottom:8px;">Weekly Study Days (rest days skipped automatically)</div>
+            <div class="row-wrap" style="justify-content:space-between;">
+              ${DAY_BITS.map(day => {
+                const on = (state.profile.studyDaysMask & day.bit) !== 0;
+                return `<button class="btn btn-sm ${on ? 'btn-tonal' : 'btn-outline'}" style="flex:1;padding:0 6px;" data-action="toggle-study-day" data-bit="${day.bit}">${day.label}</button>`;
+              }).join('')}
+            </div>
+            <div class="row-wrap" style="margin-top:12px;">
+              <button class="btn btn-outline btn-sm" data-action="modal-target-date">📅 Change Target Date</button>
+              <button class="btn btn-outline btn-sm" data-action="modal-quick-scaffold">🏗️ Quick Syllabus Generator</button>
+            </div>
+          </div>
+
+          <!-- Today's Planned Lectures -->
+          <div class="stack-sm">
+            <div class="row-between">
+              <h3 style="font-size:17px;">Today’s Plan (${todayItems.filter(i => i.completed).length}/${todayItems.length})</h3>
+              <span class="pill mint">${esc(shortDate(today))}</span>
+            </div>
+            ${!todayItems.length ? `
+              <div class="card" style="text-align:center;padding:24px;">
+                <div style="font-size:14px;color:var(--text-dim);margin-bottom:12px;">
+                  ${d.lectures.filter(l => !l.completed).length
+                    ? 'Tap Recalculate to build your priority-weighted schedule.'
+                    : 'All lectures completed or none added yet!'}
+                </div>
+                <button class="btn btn-primary btn-sm" data-action="recalculate-plan">⚡ Generate Smart Plan</button>
+              </div>
+            ` : todayItems.map(pl => {
+              const lec = lecMap.get(pl.lectureId);
+              const sub = subMap.get(pl.subjectId);
+              const color = safeHex(sub?.colorHex);
+              return `
+                <div class="card" style="padding:12px 14px;border-left:4px solid ${color};">
+                  <div class="row-between">
+                    <div class="row" style="min-width:0;flex:1;">
+                      <button class="check-btn ${pl.completed ? 'checked' : ''}" data-action="toggle-lecture" data-id="${esc(pl.lectureId)}">${pl.completed ? ICONS.check : ''}</button>
+                      <div style="min-width:0;">
+                        <div style="font-weight:600;font-size:14px;${pl.completed ? 'text-decoration:line-through;opacity:0.6;' : ''}">${esc(lec?.title || 'Lecture')}</div>
+                        <div style="font-size:12px;color:var(--text-dim);">${esc(sub?.name || 'Subject')}${lec?.durationLabel ? ` • ${esc(lec.durationLabel)}` : ''}</div>
+                      </div>
+                    </div>
+                    <div class="row">
+                      ${pl.carriedOver ? `<span class="pill amber">Carried</span>` : ''}
+                      <span class="pill ${sub?.priority === 'HIGH' ? 'danger' : sub?.priority === 'LOW' ? 'mint' : 'amber'}">${esc(sub?.priority || 'MED')}</span>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- Upcoming Days -->
+          ${futurePlans.length ? `
+            <div class="stack-sm">
+              <h3 style="font-size:17px;">Upcoming Schedule</h3>
+              ${futurePlans.map(plan => {
+                const items = d.plannedLectures.filter(pl => pl.dailyPlanId === plan.id);
+                return `
+                  <div class="card" style="padding:13px 15px;">
+                    <div class="row-between" style="margin-bottom:6px;">
+                      <span style="font-weight:700;font-size:14px;">${esc(shortDate(plan.planDate))}</span>
+                      <span class="pill violet">${items.length} lectures</span>
+                    </div>
+                    <div style="font-size:12px;color:var(--text-dim);line-height:1.5;">
+                      ${items.map(i => `• ${esc(lecMap.get(i.lectureId)?.title || 'Lecture')}`).join('<br>')}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderCalendar() {
+      const d = semData();
+      const today = todayIso();
+      const firstOfMonth = new Date(ui.calYear, ui.calMonth, 1);
+      const monthLabel = firstOfMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      const startDow = firstOfMonth.getDay(); // 0=Sun
+      const daysInMonth = new Date(ui.calYear, ui.calMonth + 1, 0).getDate();
+
+      const cells = [];
+      for (let i = 0; i < startDow; i++) cells.push({ empty: true });
+      for (let day = 1; day <= daysInMonth; day++) {
+        const iso = `${ui.calYear}-${String(ui.calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const hasPlan = d.plannedLectures.some(pl => pl.planDate === iso);
+        const hasTask = d.tasks.some(t => t.dueDate === iso && t.taskType === 'TASK');
+        const hasDeadline = d.tasks.some(t => t.dueDate === iso && t.taskType !== 'TASK');
+        cells.push({ day, iso, hasPlan, hasTask, hasDeadline });
+      }
+
+      const sel = ui.selectedCalDate;
+      const selTasks = d.tasks.filter(t => t.dueDate === sel);
+      const selPlans = d.plannedLectures.filter(pl => pl.planDate === sel);
+      const lecMap = new Map(d.lectures.map(l => [l.id, l]));
+
+      return `
+        <div class="stack">
+          <div class="row-between">
+            <div>
+              <h1 style="font-size:24px;">Calendar</h1>
+              <div style="font-size:13px;color:var(--text-dim);">Tasks, exams, deadlines &amp; study schedule</div>
+            </div>
+            <button class="btn btn-primary btn-sm" data-action="modal-add-task">+ Task / Exam</button>
+          </div>
+
+          <div class="card">
+            <div class="row-between" style="margin-bottom:12px;">
+              <button class="btn-icon" data-action="cal-month-delta" data-delta="-1">‹</button>
+              <h3 style="font-size:16px;">${esc(monthLabel)}</h3>
+              <button class="btn-icon" data-action="cal-month-delta" data-delta="1">›</button>
+            </div>
+            <div class="cal-grid">
+              ${['Su','Mo','Tu','We','Th','Fr','Sa'].map(w => `<div class="cal-head">${w}</div>`).join('')}
+              ${cells.map(c => c.empty ? `<div></div>` : `
+                <button class="cal-cell ${c.iso === today ? 'today' : ''} ${c.iso === sel ? 'selected' : ''}" data-action="cal-select" data-date="${c.iso}">
+                  <span>${c.day}</span>
+                  <div class="cal-dots">
+                    ${c.hasPlan ? `<span class="cal-dot" style="background:var(--primary-bright)"></span>` : ''}
+                    ${c.hasTask ? `<span class="cal-dot" style="background:var(--secondary)"></span>` : ''}
+                    ${c.hasDeadline ? `<span class="cal-dot" style="background:var(--danger)"></span>` : ''}
+                  </div>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="stack-sm">
+            <div class="row-between">
+              <h3 style="font-size:16px;">${esc(shortDate(sel))}</h3>
+              <button class="btn btn-tonal btn-sm" data-action="modal-add-task">+ Add on Date</button>
+            </div>
+            ${selTasks.map(t => `
+              <div class="card" style="padding:12px 14px;">
+                <div class="row-between">
+                  <div class="row" style="flex:1;min-width:0;">
+                    <button class="check-btn ${t.completed ? 'checked' : ''}" data-action="toggle-task" data-id="${esc(t.id)}">${t.completed ? ICONS.check : ''}</button>
+                    <div style="min-width:0;">
+                      <div style="font-weight:600;font-size:14px;${t.completed ? 'text-decoration:line-through;opacity:0.6;' : ''}">${esc(t.title)}</div>
+                      <div style="font-size:12px;color:var(--text-dim);">${esc(t.taskType)}${t.details ? ` • ${esc(t.details)}` : ''}</div>
+                    </div>
+                  </div>
+                  <div class="row">
+                    <span class="pill ${t.priority === 'HIGH' ? 'danger' : t.priority === 'LOW' ? 'mint' : 'amber'}">${esc(t.priority)}</span>
+                    <button class="btn btn-ghost btn-sm" style="color:var(--danger);" data-action="delete-task" data-id="${esc(t.id)}">✕</button>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+            ${selPlans.map(pl => `
+              <div class="card" style="padding:11px 14px;">
+                <div class="row-between">
+                  <div class="row">
+                    <button class="check-btn ${pl.completed ? 'checked' : ''}" data-action="toggle-lecture" data-id="${esc(pl.lectureId)}">${pl.completed ? ICONS.check : ''}</button>
+                    <span style="font-size:14px;font-weight:600;">${esc(lecMap.get(pl.lectureId)?.title || 'Planned Lecture')}</span>
+                  </div>
+                  <span class="pill violet">Planned</span>
+                </div>
+              </div>
+            `).join('')}
+            ${!selTasks.length && !selPlans.length ? `
+              <div class="card" style="color:var(--text-dim);font-size:13px;">Nothing scheduled on ${esc(shortDate(sel))}.</div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderStudio() {
+      if (ui.studioSub === 'ai') return renderGeminiStudio();
+      if (ui.studioSub === 'revisions') return renderRevisions();
+      if (ui.studioSub === 'analytics') return renderAnalytics();
+      if (ui.studioSub === 'notes') return renderNotes();
+      if (ui.studioSub === 'semesters') return renderSemesters();
+      if (ui.studioSub === 'settings') return renderSettings();
+
+      const d = semData();
+      const totalLecs = d.lectures.length;
+      const pct = totalLecs ? Math.round((d.lectures.filter(l => l.completed).length / totalLecs) * 100) : 0;
+
+      return `
+        <div class="stack">
+          <div>
+            <h1 style="font-size:24px;">Study Studio</h1>
+            <div style="font-size:13px;color:var(--text-dim);">Gemini AI Tutor, Revisions, Analytics, Notes &amp; Firebase Cloud</div>
+          </div>
+
+          <!-- Profile & Cloud Banner -->
+          <div class="card glow clickable" data-action="open-studio-sub" data-sub="settings">
+            <div class="row-between">
+              <div class="row">
+                <div style="width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,var(--primary),var(--secondary));display:grid;place-items:center;font-weight:800;font-size:22px;color:var(--on-primary);">
+                  ${esc((state.profile.displayName || 'S').trim().charAt(0).toUpperCase())}
+                </div>
+                <div>
+                  <div style="font-weight:700;font-size:17px;">${esc(state.profile.displayName || 'Scholar')}</div>
+                  <div style="font-size:12px;color:var(--text-dim);">${esc(cloud.user?.email || state.profile.program || 'Local + Cloud Workspace')}</div>
+                  <div class="row-wrap" style="margin-top:6px;">
+                    <span class="pill ${cloud.user ? 'mint' : 'violet'}">${cloud.user ? '☁️ GOOGLE CONNECTED' : '☁️ CONNECT FIREBASE'}</span>
+                    <span class="pill ${geminiApiKey ? 'mint' : ''}">✨ ${geminiApiKey ? 'AI READY' : 'SETUP AI'}</span>
+                  </div>
+                </div>
+              </div>
+              <span style="color:var(--text-dim);font-size:20px;">›</span>
+            </div>
+          </div>
+
+          <!-- Featured Gemini AI Card -->
+          <div class="card clickable" style="border-color:var(--primary);background:linear-gradient(135deg,rgba(139,92,246,0.2),rgba(16,232,178,0.08));" data-action="open-studio-sub" data-sub="ai">
+            <div class="row-between">
+              <div class="row">
+                <div style="width:46px;height:46px;border-radius:14px;background:var(--primary);display:grid;place-items:center;font-size:22px;">✨</div>
+                <div>
+                  <div style="font-weight:700;font-size:16px;">Gemini Study Assistant</div>
+                  <div style="font-size:12px;color:var(--text-dim);">Tutor Chat • Photo Q&amp;A • Study Briefs • Interactive Quiz Lab</div>
+                </div>
+              </div>
+              <span>›</span>
+            </div>
+          </div>
+
+          <!-- 2x2 Bento Tools -->
+          <div class="grid-2">
+            <div class="card clickable" data-action="open-studio-sub" data-sub="revisions">
+              <div style="font-size:24px;margin-bottom:10px;">🔁</div>
+              <div style="font-weight:700;font-size:15px;">Revision Center</div>
+              <div style="font-size:12px;color:var(--text-dim);">${d.revisions.filter(r => !r.completed).length} pending • ${d.revisions.filter(r => r.completed).length} done</div>
+            </div>
+            <div class="card clickable" data-action="open-studio-sub" data-sub="analytics">
+              <div style="font-size:24px;margin-bottom:10px;">📊</div>
+              <div style="font-weight:700;font-size:15px;">Study Analytics</div>
+              <div style="font-size:12px;color:var(--text-dim);">${pct}% syllabus • PDF report</div>
+            </div>
+            <div class="card clickable" data-action="open-studio-sub" data-sub="notes">
+              <div style="font-size:24px;margin-bottom:10px;">📝</div>
+              <div style="font-weight:700;font-size:15px;">Notes &amp; Bookmarks</div>
+              <div style="font-size:12px;color:var(--text-dim);">${d.notes.length} notes • ${d.bookmarks.length} pins</div>
+            </div>
+            <div class="card clickable" data-action="open-studio-sub" data-sub="semesters">
+              <div style="font-size:24px;margin-bottom:10px;">🎓</div>
+              <div style="font-weight:700;font-size:15px;">Semester Manager</div>
+              <div style="font-size:12px;color:var(--text-dim);">${state.semesters.length} saved • Archive</div>
+            </div>
+          </div>
+
+          <div class="card clickable" data-action="open-studio-sub" data-sub="settings">
+            <div class="row-between">
+              <div class="row">
+                <div style="width:44px;height:44px;border-radius:13px;background:var(--card-elev);display:grid;place-items:center;font-size:20px;">⚙️</div>
+                <div>
+                  <div style="font-weight:700;font-size:15px;">Settings, Firebase Sync &amp; AI Keys</div>
+                  <div style="font-size:12px;color:var(--text-dim);">Themes, notifications, Google Sign-In, Firestore &amp; JSON backup</div>
+                </div>
+              </div>
+              <span>›</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSubHeader(title, rightHtml = '') {
+      return `
+        <div class="row-between no-print">
+          <div class="row">
+            <button class="btn-icon" data-action="studio-back" aria-label="Back">←</button>
+            <h1 style="font-size:22px;">${esc(title)}</h1>
+          </div>
+          ${rightHtml}
+        </div>
+      `;
+    }
+
+    function renderGeminiStudio() {
+      const d = semData();
+      return `
+        <div class="stack">
+          ${renderSubHeader('Gemini Study Assistant', `<button class="btn btn-outline btn-sm" data-action="open-studio-sub" data-sub="settings">${geminiApiKey ? '🔑 Key Set' : '🔑 Add AI Key'}</button>`)}
+
+          ${!geminiApiKey ? `
+            <div class="card" style="border-color:var(--amber);background:rgba(255,176,58,0.1);">
+              <div style="font-weight:700;font-size:14px;margin-bottom:6px;">Connect Your Gemini API Key</div>
+              <div style="font-size:12px;color:var(--text-dim);margin-bottom:10px;">
+                Paste your Google AI Studio Gemini API key below to activate Tutor Chat, Photo Q&amp;A, Study Briefs, and Quiz Lab. Stored in browser session only (never hardcoded).
+              </div>
+              <div class="row">
+                <input type="password" id="quick-gemini-key" placeholder="Paste Gemini API key (AIza...)" />
+                <button class="btn btn-primary btn-sm" data-action="save-quick-gemini-key">Save</button>
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="seg-tabs">
+            <button class="seg-tab ${ui.aiTab === 'chat' ? 'active' : ''}" data-action="set-ai-tab" data-tab="chat">💬 Tutor Chat</button>
+            <button class="seg-tab ${ui.aiTab === 'brief' ? 'active' : ''}" data-action="set-ai-tab" data-tab="brief">📑 Study Briefs</button>
+            <button class="seg-tab ${ui.aiTab === 'quiz' ? 'active' : ''}" data-action="set-ai-tab" data-tab="quiz">🧠 Quiz Lab</button>
+          </div>
+
+          ${ui.aiTab === 'chat' ? `
+            <div class="card stack">
+              <div class="chat-list" id="ai-chat-list">
+                ${!ui.aiMessages.length ? `
+                  <div style="text-align:center;padding:24px 10px;color:var(--text-dim);font-size:13px;">
+                    <div style="font-size:32px;margin-bottom:8px;">✨</div>
+                    Ask anything about your syllabus, paste a difficult concept, or attach a photo of notes/equations for instant multimodal explanations.
+                  </div>
+                ` : ui.aiMessages.map((m, idx) => `
+                  <div class="bubble ${m.role}">
+                    ${m.imageData && safeImageDataUrl(m.imageData) ? `<img class="preview" src="${safeImageDataUrl(m.imageData)}" alt="Uploaded study photo" />` : ''}
+                    <div>${m.role === 'ai' ? formatAiTextSafe(m.text) : esc(m.text)}</div>
+                    ${m.role === 'ai' ? `
+                      <div style="margin-top:8px;">
+                        <button class="btn btn-ghost btn-sm" data-action="save-ai-msg-note" data-idx="${idx}">💾 Save to Notes</button>
+                      </div>
+                    ` : ''}
+                  </div>
+                `).join('')}
+                ${ui.aiLoading ? `<div class="bubble ai">Thinking with Gemini 2.5 Flash...</div>` : ''}
+              </div>
+
+              ${ui.aiImageData && safeImageDataUrl(ui.aiImageData) ? `
+                <div class="row" style="background:var(--surface);padding:8px 10px;border-radius:12px;">
+                  <img src="${safeImageDataUrl(ui.aiImageData)}" alt="Attached preview" style="width:44px;height:44px;object-fit:cover;border-radius:8px;" />
+                  <span style="font-size:12px;color:var(--secondary);flex:1;">Photo attached for Vision Q&amp;A</span>
+                  <button class="btn btn-ghost btn-sm" style="color:var(--danger);" data-action="clear-ai-image">Remove</button>
+                </div>
+              ` : ''}
+
+              <div class="row" style="align-items:flex-end;">
+                <label class="btn-icon" title="Attach photo for Q&A" style="cursor:pointer;">
+                  📷
+                  <input type="file" id="ai-photo-input" accept="image/*" style="display:none;" />
+                </label>
+                <input type="text" id="ai-chat-input" placeholder="Ask Gemini about a lecture, formula, or photo..." />
+                <button class="btn btn-primary" data-action="send-ai-chat" ${ui.aiLoading ? 'disabled' : ''}>Send</button>
+              </div>
+            </div>
+          ` : ui.aiTab === 'brief' ? `
+            <div class="card stack">
+              <div>
+                <label class="field-label">Select Subject (optional)</label>
+                <select id="ai-brief-subject">
+                  <option value="">General / Custom Topic</option>
+                  ${d.subjects.map(s => `<option value="${esc(s.id)}" ${ui.aiBriefSubjectId === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="field-label">Topic or Chapter Focus</label>
+                <input type="text" id="ai-brief-topic" placeholder="e.g. Dijkstra's Algorithm, Thermodynamics Laws..." />
+              </div>
+              <button class="btn btn-primary" data-action="generate-ai-brief" ${ui.aiLoading ? 'disabled' : ''}>
+                ${ui.aiLoading ? 'Generating Brief...' : '✨ Generate Exam Study Brief'}
+              </button>
+              ${ui.aiBriefOutput ? `
+                <div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:14px;font-size:14px;line-height:1.55;">
+                  ${formatAiTextSafe(ui.aiBriefOutput)}
+                  <div style="margin-top:12px;">
+                    <button class="btn btn-secondary btn-sm" data-action="save-ai-brief-note">💾 Save Brief to Notes Vault</button>
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          ` : `
+            <div class="card stack">
+              <div class="grid-2">
+                <div>
+                  <label class="field-label">Subject</label>
+                  <select id="ai-quiz-subject">
+                    <option value="">Custom Topic</option>
+                    ${d.subjects.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label">Difficulty</label>
+                  <select id="ai-quiz-diff">
+                    <option value="Easy">Easy</option>
+                    <option value="Medium" selected>Medium</option>
+                    <option value="Hard">Hard</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="field-label">Topic Focus (optional)</label>
+                <input type="text" id="ai-quiz-topic" placeholder="e.g. Organic Chemistry Mechanisms, SQL Joins..." />
+              </div>
+              <button class="btn btn-primary" data-action="generate-ai-quiz" ${ui.aiLoading ? 'disabled' : ''}>
+                ${ui.aiLoading ? 'Creating Interactive Quiz...' : '🧠 Generate 5-Question Quiz'}
+              </button>
+
+              ${ui.aiQuiz && Array.isArray(ui.aiQuiz.questions) ? (() => {
+                const qs = ui.aiQuiz.questions;
+                const answered = Object.keys(ui.aiQuizAnswers).length;
+                const score = qs.reduce((acc, q, i) => acc + (ui.aiQuizAnswers[i] === q.correctIndex ? 1 : 0), 0);
+                return `
+                  <div class="row-between" style="padding:10px 12px;background:var(--surface);border-radius:13px;">
+                    <strong>${esc(ui.aiQuiz.title || 'Practice Quiz')}</strong>
+                    <span class="pill mint">Score: ${score}/${qs.length} (${answered} answered)</span>
+                  </div>
+                  <div class="stack">
+                    ${qs.map((q, qi) => {
+                      const picked = ui.aiQuizAnswers[qi];
+                      return `
+                        <div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:14px;">
+                          <div style="font-weight:700;font-size:14px;margin-bottom:10px;">Q${qi + 1}. ${esc(q.question)}</div>
+                          <div class="stack-sm">
+                            ${(q.options || []).map((opt, oi) => {
+                              let cls = '';
+                              if (picked !== undefined) {
+                                if (oi === q.correctIndex) cls = 'correct';
+                                else if (oi === picked) cls = 'wrong';
+                              }
+                              return `<button class="quiz-opt ${cls}" data-action="answer-quiz" data-qi="${qi}" data-oi="${oi}">${esc(opt)}</button>`;
+                            }).join('')}
+                          </div>
+                          ${picked !== undefined && q.explanation ? `
+                            <div style="margin-top:8px;font-size:12px;color:var(--text-dim);">💡 ${esc(q.explanation)}</div>
+                          ` : ''}
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                `;
+              })() : ''}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderRevisions() {
+      const d = semData();
+      const filtered = d.revisions.filter(r => ui.revFilter === 'pending' ? !r.completed : r.completed);
+      return `
+        <div class="stack">
+          ${renderSubHeader('Revision Center', `<button class="btn btn-primary btn-sm" data-action="modal-schedule-rev">+ Schedule</button>`)}
+          <div class="seg-tabs">
+            <button class="seg-tab ${ui.revFilter === 'pending' ? 'active' : ''}" data-action="set-rev-filter" data-filter="pending">Pending (${d.revisions.filter(r => !r.completed).length})</button>
+            <button class="seg-tab ${ui.revFilter === 'done' ? 'active' : ''}" data-action="set-rev-filter" data-filter="done">Completed (${d.revisions.filter(r => r.completed).length})</button>
+          </div>
+          ${!filtered.length ? `
+            <div class="card" style="text-align:center;padding:28px;color:var(--text-dim);">
+              No ${ui.revFilter} revisions yet. Schedule manual revision sessions for key lectures anytime.
+            </div>
+          ` : filtered.map(r => `
+            <div class="card" style="padding:13px 15px;">
+              <div class="row-between">
+                <div class="row" style="flex:1;min-width:0;">
+                  <button class="check-btn ${r.completed ? 'checked' : ''}" data-action="toggle-rev" data-id="${esc(r.id)}">${r.completed ? ICONS.check : ''}</button>
+                  <div style="min-width:0;">
+                    <div style="font-weight:700;font-size:14px;">${esc(r.lectureTitle)}</div>
+                    <div style="font-size:12px;color:var(--text-dim);">Scheduled ${esc(shortDate(r.scheduledDate))}${r.notes ? ` • ${esc(r.notes)}` : ''}</div>
+                  </div>
+                </div>
+                <button class="btn btn-ghost btn-sm" style="color:var(--danger);" data-action="delete-rev" data-id="${esc(r.id)}">✕</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderAnalytics() {
+      const d = semData();
+      const total = d.lectures.length;
+      const done = d.lectures.filter(l => l.completed).length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+
+      return `
+        <div class="stack">
+          ${renderSubHeader('Study Analytics', `<button class="btn btn-primary btn-sm no-print" data-action="print-report">🖨️ Export PDF</button>`)}
+
+          <div class="card glow">
+            <div class="row-between">
+              <div>
+                <div style="font-size:12px;color:var(--text-dim);">${esc(d.sem?.name || 'Semester')} • ${esc(shortDate(todayIso()))}</div>
+                <h2 style="font-size:26px;margin-top:4px;">${pct}% Complete</h2>
+                <div style="font-size:13px;color:var(--text-dim);margin-top:4px;">${done}/${total} lectures • ${d.revisions.filter(r => r.completed).length} revisions done • 🔥 ${state.profile.streakDays || 0}d streak</div>
+              </div>
+            </div>
+            <div class="progress-track" style="margin-top:12px;"><div class="progress-fill" style="width:${pct}%"></div></div>
+          </div>
+
+          <div class="card stack-sm">
+            <h3 style="font-size:16px;">Subject Breakdown</h3>
+            ${!d.subjects.length ? `<div style="font-size:13px;color:var(--text-dim);">Add subjects to see progress analytics.</div>` :
+              d.subjects.map(sub => {
+                const sl = d.lectures.filter(l => l.subjectId === sub.id);
+                const sd = sl.filter(l => l.completed).length;
+                const sp = sl.length ? Math.round((sd / sl.length) * 100) : 0;
+                const c = safeHex(sub.colorHex);
+                return `
+                  <div style="padding:8px 0;border-bottom:1px solid var(--border);">
+                    <div class="row-between" style="margin-bottom:5px;">
+                      <span style="font-weight:600;font-size:14px;">${esc(sub.name)}</span>
+                      <span class="mono" style="font-size:12px;color:${c};">${sd}/${sl.length} (${sp}%)</span>
+                    </div>
+                    <div class="progress-track"><div class="progress-fill" style="width:${sp}%;background:${c};"></div></div>
+                  </div>
+                `;
+              }).join('')
+            }
+          </div>
+        </div>
+      `;
+    }
+
+    function renderNotes() {
+      const d = semData();
+      const subMap = new Map(d.subjects.map(s => [s.id, s.name]));
+      const q = ui.noteSearch.toLowerCase();
+      const filteredNotes = d.notes.filter(n => !q || n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q));
+
+      return `
+        <div class="stack">
+          ${renderSubHeader('Notes & Bookmarks', `<button class="btn btn-primary btn-sm" data-action="modal-add-note">+ Note</button>`)}
+          <div class="seg-tabs">
+            <button class="seg-tab ${ui.notesTab === 'notes' ? 'active' : ''}" data-action="set-notes-tab" data-tab="notes">📝 Notes (${d.notes.length})</button>
+            <button class="seg-tab ${ui.notesTab === 'bookmarks' ? 'active' : ''}" data-action="set-notes-tab" data-tab="bookmarks">🔖 Bookmarks (${d.bookmarks.length})</button>
+          </div>
+
+          ${ui.notesTab === 'notes' ? `
+            <input type="text" id="note-search-input" value="${esc(ui.noteSearch)}" placeholder="Search study notes..." />
+            ${!filteredNotes.length ? `<div class="card" style="text-align:center;color:var(--text-dim);padding:26px;">No notes yet. Create one or save a Gemini Study Brief!</div>` :
+              filteredNotes.map(n => `
+                <div class="card">
+                  <div class="row-between" style="margin-bottom:6px;">
+                    <div style="font-weight:700;font-size:15px;">${esc(n.title)}</div>
+                    <div class="row">
+                      <button class="btn btn-ghost btn-sm" data-action="modal-edit-note" data-id="${esc(n.id)}">Edit</button>
+                      <button class="btn btn-ghost btn-sm" style="color:var(--danger);" data-action="delete-note" data-id="${esc(n.id)}">✕</button>
+                    </div>
+                  </div>
+                  ${n.subjectId && subMap.get(n.subjectId) ? `<span class="pill violet" style="margin-bottom:8px;">${esc(subMap.get(n.subjectId))}</span>` : ''}
+                  <div style="font-size:13px;color:var(--text-dim);white-space:pre-wrap;line-height:1.5;">${esc(n.content)}</div>
+                </div>
+              `).join('')
+            }
+          ` : `
+            ${!d.bookmarks.length ? `<div class="card" style="text-align:center;color:var(--text-dim);padding:26px;">No bookmarked lectures yet. Tap ☆ on any lecture in Syllabus.</div>` :
+              d.bookmarks.map(b => `
+                <div class="card" style="padding:12px 14px;">
+                  <div class="row-between">
+                    <div>
+                      <div style="font-weight:700;font-size:14px;">🔖 ${esc(b.lectureTitle)}</div>
+                      <div style="font-size:12px;color:var(--text-dim);">${esc(subMap.get(b.subjectId) || 'Lecture')}</div>
+                    </div>
+                    <button class="btn btn-ghost btn-sm" style="color:var(--danger);" data-action="delete-bookmark" data-id="${esc(b.id)}">Remove</button>
+                  </div>
+                </div>
+              `).join('')
+            }
+          `}
+        </div>
+      `;
+    }
+
+    function renderSemesters() {
+      const currentViewing = viewingSemester();
+      return `
+        <div class="stack">
+          ${renderSubHeader('Semester Manager', `<button class="btn btn-primary btn-sm" data-action="modal-add-semester">+ New Semester</button>`)}
+          ${state.semesters.map(s => {
+            const lecs = state.lectures.filter(l => l.semesterId === s.id);
+            const done = lecs.filter(l => l.completed).length;
+            const pct = lecs.length ? Math.round((done / lecs.length) * 100) : 0;
+            const isViewing = currentViewing?.id === s.id;
+            return `
+              <div class="card ${isViewing ? 'glow' : ''}">
+                <div class="row-between">
+                  <div>
+                    <div class="row-wrap">
+                      <strong>${esc(s.name)}</strong>
+                      ${s.active ? `<span class="pill mint">ACTIVE</span>` : ''}
+                      ${s.archived ? `<span class="pill amber">ARCHIVED</span>` : ''}
+                    </div>
+                    <div style="font-size:12px;color:var(--text-dim);margin-top:4px;">${esc(s.startDate)} → ${esc(s.targetEndDate)} • ${done}/${lecs.length} lectures (${pct}%)</div>
+                  </div>
+                </div>
+                <div class="row-wrap" style="margin-top:12px;">
+                  ${!isViewing ? `<button class="btn btn-outline btn-sm" data-action="inspect-sem" data-id="${esc(s.id)}">Inspect</button>` : `<span class="pill violet">Viewing</span>`}
+                  ${!s.active ? `<button class="btn btn-tonal btn-sm" data-action="activate-sem" data-id="${esc(s.id)}">Set Active</button>` : ''}
+                  ${!s.archived && state.semesters.length > 1 ? `<button class="btn btn-outline btn-sm" data-action="archive-sem" data-id="${esc(s.id)}">Archive</button>` : ''}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderSettings() {
+      const savedFb = getSavedFirebaseConfig();
+      const fbJsonPretty = savedFb ? JSON.stringify(savedFb, null, 2) : '';
+      return `
+        <div class="stack">
+          ${renderSubHeader('Settings, Firebase & AI')}
+
+          <!-- Local Profile -->
+          <div class="card stack-sm">
+            <div class="row-between">
+              <div>
+                <div style="font-weight:700;font-size:16px;">${esc(state.profile.displayName)}</div>
+                <div style="font-size:12px;color:var(--text-dim);">${esc(state.profile.program)}</div>
+              </div>
+              <button class="btn btn-tonal btn-sm" data-action="modal-edit-profile">Edit Profile</button>
+            </div>
+            <button class="btn btn-outline btn-sm" data-action="modal-edit-exam">
+              🎯 ${state.profile.examDate ? `Exam: ${esc(state.profile.examTitle || 'Exam')} (${esc(state.profile.examDate)})` : 'Set Exam Countdown Date'}
+            </button>
+          </div>
+
+          <!-- Studio Themes -->
+          <div class="card stack-sm">
+            <h3 style="font-size:16px;">Studio Theme</h3>
+            <div class="grid-3">
+              ${[
+                { id: 'obsidian', label: 'Obsidian', color: '#8B5CF6' },
+                { id: 'emerald', label: 'Emerald', color: '#10E8A8' },
+                { id: 'solar', label: 'Solar', color: '#FF9F43' }
+              ].map(t => `
+                <button class="btn btn-sm ${state.profile.theme === t.id ? 'btn-primary' : 'btn-outline'}" data-action="set-theme" data-theme-id="${t.id}">
+                  <span class="dot" style="background:${t.color};border:1px solid #fff;"></span>${t.label}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Firebase Auth & Cloud Firestore Sync -->
+          <div class="card glow stack-sm">
+            <div class="row-between">
+              <h3 style="font-size:16px;">☁️ Firebase Auth &amp; Firestore Sync</h3>
+              <span class="pill ${cloud.user ? 'mint' : cloud.ready ? 'violet' : ''}">
+                ${cloud.user ? 'SIGNED IN' : cloud.ready ? 'READY' : 'NOT CONFIGURED'}
+              </span>
+            </div>
+            <div style="font-size:12px;color:var(--text-dim);line-height:1.45;">
+              Connect your Firebase Web App config (from Firebase Console → Project Settings → Your apps → Web) to enable Google Sign-In and Cloud Firestore backup/restore across devices.
+            </div>
+            ${cloud.error ? `<div class="pill danger" style="white-space:normal;">${esc(cloud.error)}</div>` : ''}
+            ${cloud.user ? `
+              <div style="background:var(--surface);padding:10px 12px;border-radius:13px;font-size:13px;">
+                Signed in as <strong>${esc(cloud.user.displayName || cloud.user.email || 'Google User')}</strong> (${esc(cloud.user.email || '')})
+              </div>
+              <div class="grid-2">
+                <button class="btn btn-primary btn-sm" data-action="cloud-sync" ${cloud.syncing ? 'disabled' : ''}>${cloud.syncing ? 'Syncing...' : '☁️ Sync Now'}</button>
+                <button class="btn btn-tonal btn-sm" data-action="cloud-backup" ${cloud.syncing ? 'disabled' : ''}>⬆️ Cloud Backup</button>
+              </div>
+              <div class="grid-2">
+                <button class="btn btn-outline btn-sm" data-action="cloud-restore" ${cloud.syncing ? 'disabled' : ''}>⬇️ Cloud Restore</button>
+                <button class="btn btn-danger btn-sm" data-action="firebase-signout">Sign Out</button>
+              </div>
+            ` : `
+              <button class="btn btn-primary" data-action="firebase-signin">🔐 Sign in with Google (Firebase)</button>
+            `}
+            <details style="margin-top:6px;">
+              <summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--primary-bright);">Configure Firebase Web JSON</summary>
+              <div class="stack-sm" style="margin-top:10px;">
+                <textarea id="fb-config-input" class="mono" style="font-size:12px;min-height:120px;" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'>${esc(fbJsonPretty)}</textarea>
+                <div class="row">
+                  <button class="btn btn-secondary btn-sm" data-action="save-fb-config">Save &amp; Connect Firebase</button>
+                  <button class="btn btn-outline btn-sm" data-action="clear-fb-config">Clear</button>
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <!-- Gemini AI Setup -->
+          <div class="card stack-sm">
+            <div class="row-between">
+              <h3 style="font-size:16px;">✨ Gemini AI Configuration</h3>
+              <span class="pill ${geminiApiKey ? 'mint' : ''}">${geminiApiKey ? 'ACTIVE' : 'NOT SET'}</span>
+            </div>
+            <div style="font-size:12px;color:var(--text-dim);">
+              Enter your Gemini API key from Google AI Studio to power Tutor Chat, Photo Q&amp;A, Study Briefs, and Quiz Lab. Stored only in your current browser session.
+            </div>
+            <div class="row">
+              <input type="password" id="settings-gemini-key" value="${esc(geminiApiKey)}" placeholder="AIza..." />
+              <button class="btn btn-primary btn-sm" data-action="save-settings-gemini-key">Save</button>
+              ${geminiApiKey ? `<button class="btn btn-danger btn-sm" data-action="clear-gemini-key">Clear</button>` : ''}
+            </div>
+          </div>
+
+          <!-- Local JSON Export & Restore -->
+          <div class="card stack-sm">
+            <h3 style="font-size:16px;">💾 Local JSON Backup &amp; Restore</h3>
+            <div style="font-size:12px;color:var(--text-dim);">Works 100% offline. Download or restore your entire StudyFlow workspace anytime.</div>
+            <div class="grid-2">
+              <button class="btn btn-tonal btn-sm" data-action="export-json">⬇️ Export JSON</button>
+              <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+                ⬆️ Restore JSON
+                <input type="file" id="import-json-input" accept="application/json,.json" style="display:none;" />
+              </label>
+            </div>
+            ${state.backups.length ? `
+              <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">
+                ${state.backups.slice(0, 4).map(b => `• ${esc(b.label)} (${b.recordCount} records) — ${new Date(b.at).toLocaleString()}`).join('<br>')}
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- Notifications -->
+          <div class="card stack-sm">
+            <div class="row-between">
+              <h3 style="font-size:16px;">🔔 Study Reminders</h3>
+              <button class="btn btn-outline btn-sm" data-action="request-browser-notif">Enable Alerts</button>
+            </div>
+            <div style="font-size:12px;color:var(--text-dim);">Browser notifications for pending lectures, revisions due, and upcoming deadlines.</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      applyTheme();
+      renderNav();
+      const root = document.getElementById('app-root');
+      let html = '';
+      if (ui.tab === 'home') html = renderHome();
+      else if (ui.tab === 'syllabus') html = renderSyllabus();
+      else if (ui.tab === 'planner') html = renderPlanner();
+      else if (ui.tab === 'calendar') html = renderCalendar();
+      else html = renderStudio();
+      root.innerHTML = html;
+      const chatList = document.getElementById('ai-chat-list');
+      if (chatList) chatList.scrollTop = chatList.scrollHeight;
+    }
+
+    // --- Modal Forms ---
+    function openSubjectModal(existing = null) {
+      openModal(`
+        <h2 style="font-size:20px;margin-bottom:14px;">${existing ? 'Edit Subject' : 'Add Subject'}</h2>
+        <div class="stack-sm">
+          <div><label class="field-label">Subject Name</label><input type="text" id="m-sub-name" value="${esc(existing?.name || '')}" placeholder="e.g. Data Structures" /></div>
+          <div><label class="field-label">Course Code (optional)</label><input type="text" id="m-sub-code" value="${esc(existing?.code || '')}" placeholder="e.g. CS201" /></div>
+          <div class="grid-2">
+            <div>
+              <label class="field-label">Priority</label>
+              <select id="m-sub-prio">
+                ${['HIGH','MEDIUM','LOW'].map(p => `<option value="${p}" ${(existing?.priority || 'MEDIUM') === p ? 'selected' : ''}>${p}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="field-label">Accent Color</label>
+              <select id="m-sub-color">
+                ${SUBJECT_COLORS.map(c => `<option value="${c}" ${(existing?.colorHex || SUBJECT_COLORS[state.subjects.length % SUBJECT_COLORS.length]) === c ? 'selected' : ''}>${c}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="row" style="justify-content:flex-end;margin-top:10px;">
+            <button class="btn btn-outline btn-sm" data-action="close-modal">Cancel</button>
+            <button class="btn btn-primary btn-sm" data-action="submit-subject" data-id="${esc(existing?.id || '')}">Save Subject</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function openImportSyllabusModal() {
+      openModal(`
+        <h2 style="font-size:20px;margin-bottom:8px;">Import Syllabus Outline</h2>
+        <p style="font-size:12px;color:var(--text-dim);margin-top:0;">Paste your syllabus text (with Unit / Chapter headings &amp; bullet topics) or load a text file. StudyFlow automatically builds the full hierarchy.</p>
+        <div class="stack-sm">
+          <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+            📂 Load .txt / Syllabus File
+            <input type="file" id="m-import-file" accept=".txt,.md,text/plain" style="display:none;" />
+          </label>
+          <textarea id="m-import-text" style="min-height:150px;" placeholder="Algorithms CS301&#10;Unit 1: Graph Theory&#10;Chapter 1: Shortest Paths&#10;- Dijkstra Algorithm&#10;- Bellman Ford Algorithm"></textarea>
+          <div class="row" style="justify-content:flex-end;margin-top:8px;">
+            <button class="btn btn-outline btn-sm" data-action="close-modal">Cancel</button>
+            <button class="btn btn-primary btn-sm" data-action="submit-import-syllabus">Import &amp; Plan</button>
+          </div>
+        </div>
+      `);
+    }
+
+    // --- Event Delegation (Zero Inline JS Handlers) ---
+    document.addEventListener('click', async e => {
+      const navBtn = e.target.closest('[data-nav]');
+      if (navBtn) {
+        ui.tab = navBtn.dataset.nav;
+        if (ui.tab === 'studio') ui.studioSub = 'hub';
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const act = btn.dataset.action;
+
+      if (act === 'close-modal') { closeModal(); return; }
+
+      if (act === 'open-studio-sub') {
+        ui.tab = 'studio';
+        ui.studioSub = btn.dataset.sub;
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (act === 'studio-back') { ui.studioSub = 'hub'; render(); return; }
+
+      if (act === 'quick-plan') {
+        generateSmartPlan(false);
+        ui.tab = 'planner';
+        render();
+        return;
+      }
+      if (act === 'recalculate-plan') {
+        const res = generateSmartPlan(true);
+        showToast(res.scheduled ? `Scheduled ${res.scheduled} lectures across ${res.days} days (${res.dailyTarget}/day)` : 'No pending lectures left to schedule.');
+        render();
+        return;
+      }
+      if (act === 'daily-target-delta') {
+        const next = Math.max(1, Math.min(50, (state.profile.dailyLectureTarget || 4) + Number(btn.dataset.delta)));
+        state.profile.dailyLectureTarget = next;
+        generateSmartPlan(true);
+        showToast(`Daily target set to ${next} lectures`);
+        render();
+        return;
+      }
+      if (act === 'toggle-study-day') {
+        const bit = Number(btn.dataset.bit);
+        const next = state.profile.studyDaysMask ^ bit;
+        if (next === 0) { showToast('Keep at least one study day active.'); return; }
+        state.profile.studyDaysMask = next;
+        generateSmartPlan(true);
+        render();
+        return;
+      }
+
+      // Expand/collapse syllabus tree
+      if (act === 'toggle-expand-sub') {
+        const id = btn.dataset.id;
+        ui.expandedSubjects.has(id) ? ui.expandedSubjects.delete(id) : ui.expandedSubjects.add(id);
+        render(); return;
+      }
+      if (act === 'toggle-expand-unit') {
+        const id = btn.dataset.id;
+        ui.expandedUnits.has(id) ? ui.expandedUnits.delete(id) : ui.expandedUnits.add(id);
+        render(); return;
+      }
+      if (act === 'toggle-expand-chap') {
+        const id = btn.dataset.id;
+        ui.expandedChapters.has(id) ? ui.expandedChapters.delete(id) : ui.expandedChapters.add(id);
+        render(); return;
+      }
+
+      // Syllabus Modals & CRUD
+      if (act === 'modal-add-subject') { openSubjectModal(null); return; }
+      if (act === 'modal-edit-subject') {
+        openSubjectModal(state.subjects.find(s => s.id === btn.dataset.id)); return;
+      }
+      if (act === 'submit-subject') {
+        const name = (document.getElementById('m-sub-name').value || '').trim();
+        if (!name) { showToast('Subject name is required.'); return; }
+        const code = (document.getElementById('m-sub-code').value || '').trim();
+        const priority = document.getElementById('m-sub-prio').value;
+        const colorHex = safeHex(document.getElementById('m-sub-color').value);
+        const id = btn.dataset.id;
+        if (id) {
+          const s = state.subjects.find(x => x.id === id);
+          if (s) Object.assign(s, { name, code, priority, colorHex });
+        } else {
+          const newId = uid();
+          state.subjects.push({ id: newId, semesterId: viewingSemester().id, name, code, priority, colorHex, sortOrder: state.subjects.length });
+          ui.expandedSubjects.add(newId);
+        }
+        saveState(); closeModal(); render(); showToast(id ? 'Subject updated' : 'Subject added'); return;
+      }
+      if (act === 'delete-subject') {
+        const id = btn.dataset.id;
+        state.subjects = state.subjects.filter(s => s.id !== id);
+        state.units = state.units.filter(u => u.subjectId !== id);
+        state.chapters = state.chapters.filter(c => c.subjectId !== id);
+        state.lectures = state.lectures.filter(l => l.subjectId !== id);
+        generateSmartPlan(true); render(); showToast('Subject deleted'); return;
+      }
+
+      if (act === 'modal-add-unit') {
+        const subId = btn.dataset.subid;
+        openModal(`
+          <h2 style="font-size:20px;margin-bottom:12px;">Add Unit</h2>
+          <div class="stack-sm">
+            <input type="text" id="m-unit-title" placeholder="e.g. Unit 1: Foundations" />
+            <div class="row" style="justify-content:flex-end;margin-top:8px;">
+              <button class="btn btn-outline btn-sm" data-action="close-modal">Cancel</button>
+              <button class="btn btn-primary btn-sm" data-action="submit-unit" data-subid="${esc(subId)}">Add Unit</button>
+            </div>
+          </div>
+        `); return;
+      }
+      if (act === 'submit-unit') {
+        const title = (document.getElementById('m-unit-title').value || '').trim();
+        if (!title) { showToast('Unit title required.'); return; }
+        const id = uid();
+        state.units.push({ id, semesterId: viewingSemester().id, subjectId: btn.dataset.subid, title, sortOrder: state.units.length });
+        ui.expandedUnits.add(id);
+        saveState(); closeModal(); render(); showToast('Unit added'); return;
+      }
+      if (act === 'delete-unit') {
+        const id = btn.dataset.id;
+        state.units = state.units.filter(u => u.id !== id);
+        state.chapters = state.chapters.filter(c => c.unitId !== id);
+        state.lectures = state.lectures.filter(l => l.unitId !== id);
+        generateSmartPlan(true); render(); showToast('Unit removed'); return;
+      }
+
+      if (act === 'modal-add-chapter') {
+        openModal(`
+          <h2 style="font-size:20px;margin-bottom:12px;">Add Chapter</h2>
+          <div class="stack-sm">
+            <input type="text" id="m-chap-title" placeholder="e.g. Chapter 1: Complexity Analysis" />
+            <div class="row" style="justify-content:flex-end;margin-top:8px;">
+              <button class="btn btn-outline btn-sm" data-action="close-modal">Cancel</button>
+              <button class="btn btn-primary btn-sm" data-action="submit-chap" data-subid="${esc(btn.dataset.subid)}" data-unitid="${esc(btn.dataset.unitid)}">Add Chapter</button>
+            </div>
+          </div>
+        `); return;
+      }
+      if (act === 'submit-chap') {
+        const title = (document.getElementById('m-chap-title').value || '').trim();
+        if (!title) { showToast('Chapter title required.'); return; }
+        const id = uid();
+        state.chapters.push({ id, semesterId: viewingSemester().id, subjectId: btn.dataset.subid, unitId: btn.dataset.unitid, title, sortOrder: state.chapters.length });
+        ui.expandedChapters.add(id);
+        saveState(); closeModal(); render(); showToast('Chapter added'); return;
+      }
+      if (act === 'delete-chap') {
+        const id = btn.dataset.id;
+        state.chapters = state.chapters.filter(c => c.id !== id);
+        state.lectures = state.lectures.filter(l => l.chapterId !== id);
+        generateSmartPlan(true); render(); showToast('Chapter removed'); return;
+      }
+
+      if (act === 'modal-add-lecture') {
+        openModal(`
+          <h2 style="font-size:20px;margin-bottom:12px;">Add Lecture</h2>
+          <div class="stack-sm">
+            <div><label class="field-label">Lecture Title</label><input type="text" id="m-lec-title" placeholder="e.g. Lecture 1: Big-O Notation" /></div>
+            <div><label class="field-label">Notes / Summary (optional)</label><input type="text" id="m-lec-desc" placeholder="Key concepts covered" /></div>
+            <div><label class="field-label">Reference Duration (optional)</label><input type="text" id="m-lec-dur" placeholder="e.g. 45 min" /></div>
+            <div class="row" style="justify-content:flex-end;margin-top:8px;">
+              <button class="btn btn-outline btn-sm" data-action="close-modal">Cancel</button>
+              <button class="btn btn-primary btn-sm" data-action="submit-lec" data-subid="${esc(btn.dataset.subid)}" data-unitid="${esc(btn.dataset.unitid)}" data-chapid="${esc(btn.dataset.chapid)}">Add Lecture</button>
+            </div>
+          </div>
+        `); return;
+      }
+      if (act === 'submit-lec') {
+        const title = (document.getElementById('m-lec-title').value || '').trim();
+        if (!title) { showToast('Lecture title required.'); return; }
+        const sem = viewingSemester();
+        state.lectures.push({
+          id: uid(), semesterId: sem.id, subjectId: btn.dataset.subid, unitId: btn.dataset.unitid, chapterId: btn.dataset.chapid,
+          title, description: (document.getElementById('m-lec-desc').value || '').trim(),
+          durationLabel: (document.getElementById('m-lec-dur').value || '').trim(),
+          completed: false, sortOrder: state.lectures.length
+        });
+        recordTodaySnapshot(sem.id);
+        generateSmartPlan(true); closeModal(); render(); showToast('Lecture added & planned'); return;
+      }
+      if (act === 'delete-lecture') {
+        const id = btn.dataset.id;
+        state.lectures = state.lectures.filter(l => l.id !== id);
+        state.bookmarks = state.bookmarks.filter(b => b.lectureId !== id);
+        generateSmartPlan(true); render(); showToast('Lecture deleted'); return;
+      }
+      if (act === 'toggle-lecture') {
+        const lec = state.lectures.find(l => l.id === btn.dataset.id);
+        if (lec) toggleLectureCompletion(lec.id, !lec.completed);
+        return;
+      }
+      if (act === 'toggle-bookmark') {
+        const lec = state.lectures.find(l => l.id === btn.dataset.id);
+        if (!lec) return;
+        const idx = state.bookmarks.findIndex(b => b.lectureId === lec.id);
+        if (idx >= 0) { state.bookmarks.splice(idx, 1); showToast('Bookmark removed'); }
+        else { state.bookmarks.unshift({ id: uid(), semesterId: lec.semesterId, subjectId: lec.subjectId, lectureId: lec.id, lectureTitle: lec.title }); showToast('Lecture bookmarked'); }
+        saveState(); render(); return;
+      }
+      if (act === 'delete-bookmark') {
+        state.bookmarks = state.bookmarks.filter(b => b.id !== btn.dataset.id);
+        saveState(); render(); return;
+      }
+
+      // Import Syllabus
+      if (act === 'modal-import-syllabus') { openImportSyllabusModal(); return; }
+      if (act === 'submit-import-syllabus') {
+        const raw = (document.getElementById('m-import-text').value || '').trim();
+        if (!raw) { showToast('Paste syllabus text first.'); return; }
+        const draft = parseSyllabusText(raw);
+        const sem = viewingSemester();
+        const subId = uid();
+        state.subjects.push({ id: subId, semesterId: sem.id, name: draft.subjectName, code: draft.subjectCode, priority: 'MEDIUM', colorHex: SUBJECT_COLORS[state.subjects.length % SUBJECT_COLORS.length], sortOrder: state.subjects.length });
+        let count = 0;
+        draft.units.forEach((du, uiIdx) => {
+          const uId = uid();
+          state.units.push({ id: uId, semesterId: sem.id, subjectId: subId, title: du.title, sortOrder: uiIdx });
+          du.chapters.forEach((dc, ciIdx) => {
+            const cId = uid();
+            state.chapters.push({ id: cId, semesterId: sem.id, subjectId: subId, unitId: uId, title: dc.title, sortOrder: ciIdx });
+            dc.lectures.forEach((lt, liIdx) => {
+              state.lectures.push({ id: uid(), semesterId: sem.id, subjectId: subId, unitId: uId, chapterId: cId, title: lt, description: '', durationLabel: '', completed: false, sortOrder: liIdx });
+              count++;
+            });
+          });
+        });
+        ui.expandedSubjects.add(subId);
+        generateSmartPlan(true); closeModal(); render();
+        showToast(`Imported ${draft.subjectName} (${count} lectures)`); return;
+      }
+
+      // Planner Modals
+      if (act === 'modal-target-date') {
+        openModal(`
+          <h2 style="font-size:20px;margin-bottom:12px;">Target Completion Date</h2>
+          <div class="stack-sm">
+            <input type="date" id="m-target-date" value="${esc(activeSemester()?.targetEndDate || addDays(todayIso(), 60))}" />
+            <div class="row" style="justify-content:flex-end;margin-top:8px;">
+              <button class="btn btn-outline btn-sm" data-action="close-modal">Cancel</button>
+              <button class="btn btn-primary btn-sm" data-action="submit-target-date">Update &amp; Replan</button>
+            </div>
+          </div>
+        `); return;
+      }
+      if (act === 'submit-target-date') {
+        const dt = document.getElementById('m-target-date').value;
+        if (dt && activeSemester()) {
+          activeSemester().targetEndDate = dt;
+          generateSmartPlan(true); closeModal(); render(); showToast('Target completion date updated');
+        }
+        return;
+      }
+      if (act === 'modal-quick-scaffold') {
+        openModal(`
+          <h2 style="font-size:20px;margin-bottom:8px;">Quick Syllabus Generator</h2>
+          <p style="font-size:12px;color:var(--text-dim);margin-top:0;">Quickly scaffold subjects, units, chapters, and lectures to populate your Smart Planner.</p>
+          <div class="stack-sm">
+            <div class="grid-2">
+              <div><label class="field-label">Subjects</label><input type="number" id="sc-sub" value="3" min="1" max="10" /></div>
+              <div><label class="field-label">Units / Subject</label><input type="number" id="sc-unit" value="2" min="1" max="8" /></div>
+              <div><label class="field-label">Chapters / Unit</label><input type="number" id="sc-chap" value="2" min="1" max="8" /></div>
+              <div><label class="field-label">Lectures / Chapter</label><input type="number" id="sc-lec" value="3" min="1" max="15" /></div>
+            </div>
+            <div class="row" style="justify-content:flex-end;margin-top:8px;">
+              <button class="btn btn-outline btn-sm" data-action="close-modal">Cancel</button>
+              <button class="btn btn-primary btn-sm" data-action="submit-scaffold">Generate &amp; Plan</button>
+            </div>
+          </div>
+        `); return;
+      }
+      if (act === 'submit-scaffold') {
+        const sc = Math.max(1, Math.min(10, Number(document.getElementById('sc-sub').value) || 3));
+        const uc = Math.max(1, Math.min(8, Number(document.getElementById('sc-unit').value) || 2));
+        const cc = Math.max(1, Math.min(8, Number(document.getElementById('sc-chap').value) || 2));
+        const lc = Math.max(1, Math.min(15, Number(document.getElementById('sc-lec').value) || 3));
+        const sem = activeSemester();
+        for (let s = 1; s <= sc; s++) {
+          const sId = uid();
+          state.subjects.push({ id: sId, semesterId: sem.id, name: `Subject ${state.subjects.length + 1}`, code: `SUB10${s}`, priority: s === 1 ? 'HIGH' : 'MEDIUM', colorHex: SUBJECT_COLORS[(state.subjects.length) % SUBJECT_COLORS.length], sortOrder: state.subjects.length });
+          for (let u = 1; u <= uc; u++) {
+            const uId = uid();
+            state.units.push({ id: uId, semesterId: sem.id, subjectId: sId, title: `Unit ${u}`, sortOrder: u });
+            for (let c = 1; c <= cc; c++) {
+              const cId = uid();
+              state.chapters.push({ id: cId, semesterId: sem.id, subjectId: sId, unitId: uId, title: `Chapter ${c}`, sortOrder: c });
+              for (let l = 1; l <= lc; l++) {
+                state.lectures.push({ id: uid(), semesterId: sem.id, subjectId: sId, unitId: uId, chapterId: cId, title: `Lecture ${l} (U${u}.C${c})`, description: '', durationLabel: '', completed: false, sortOrder: l });
+              }
+            }
+          }
+        }
+        generateSmartPlan(true); closeModal(); render(); showToast('Syllabus scaffolded & smart plan generated!'); return;
+      }
+
+      // Calendar & Tasks
+      if (act === 'cal-month-delta') {
+        const dt = new Date(ui.calYear, ui.calMonth + Number(btn.dataset.delta), 1);
+        ui.calYear = dt.getFullYear(); ui.calMonth = dt.getMonth(); render(); return;
+      }
+      if (act === 'cal-select') { ui.selectedCalDate = btn.dataset.date; render(); return; }
+      if (act === 'modal-add-task') {
+        openModal(`
+          <h2 style="font-size:20px;margin-bottom:12px;">Add Task / Deadline / Exam</h2>
+          <div class="stack-sm">
+            <div><label class="field-label">Title</label><input type="text" id="m-task-title" placeholder="e.g. Midterm Exam or Lab Report" /></div>
+            <div><label class="field-label">Details (optional)</label><input type="text" id="m-task-details" placeholder="Chapters 1–4, Room 204" /></div>
+            <div class="grid-2">
+              <div><label class="field-label">Type</label><select id="m-task-type"><option value="TASK">Task</option><option value="DEADLINE">Deadline</option><option value="EXAM">Exam</option></select></div>
+              <div><label class="field-label">Priority</label><select id="m-task-prio"><option value="HIGH">HIGH</option><option value="MEDIUM" selected>MEDIUM</option><option value="LOW">LOW</option></select></div>
+            </div>
+            <div><label class="field-label">Due Date</label><input type="date" id="m-task-date" value="${esc(ui.selectedCalDate)}" /></div>
+            <div class="row" style="justify-content:flex-end;margin-top:8px;">
+              <button class="btn btn-outline btn-sm" data-action="close-modal">Cancel</button>
+              <button class="btn btn-primary btn-sm" data-action="submit-task">Save</button>
+            </div>
+          </div>
+        `); return;
+      }
+      if (act === 'submit-task') {
+        const title = (document.getElementById('m-task-title').value || '').trim();
+        if (!title) { showToast('Title is required.'); return; }
+        state.tasks.push({
+          id: uid(), semesterId: viewingSemester().id, title,
+          details: (document.getElementById('m-task-details').value || '').trim(),
+          taskType: document.getElementById('m-task-type').value,
+          priority: document.getElementById('m-task-prio').value,
+          dueDate: document.getElementById('m-task-date').value || todayIso(),
+          completed: false
+        });
+        saveState(); closeModal(); render(); showToast('Saved to Calendar'); return;
+      }
+      if (act === 'toggle-task') {
+        const t = state.tasks.find(x => x.id === btn.dataset.id);
+        if (t) { t.completed = !t.completed; saveState(); render(); }
+        return;
+      }
+      if (act === 'delete-task') {
+        state.tasks = state.tasks.filter(x => x.id !== btn.dataset.id);
+        saveState(); render(); return;
+      }
+
+      // Revisions
+      if (act === 'set-rev-filter') { ui.revFilter = btn.dataset.filter; render(); return; }
+      if (act === 'modal-schedule-rev') {
+        const d = semData();
+        const preLecId = btn.dataset.id || '';
+        openModal(`
+          <h2 style="font-size:20px;margin-bottom:12px;">Schedule Manual Revision</h2>
+          <div class="stack-sm">
+            <div>
+              <label class="field-label">Select Lecture</label>
+              <select id="m-rev-lec">
+                ${d.lectures.map(l => `<option value="${esc(l.id)}" ${l.id === preLecId ? 'selected' : ''}>${esc(l.title)}</option>`).join('')}
+                ${!d.lectures.length ? `<option value="">Add a lecture in Syllabus first</option>` : ''}
+              </select>
+            </div>
+            <div><label class="field-label">Revision Date</label><input type="date" id="m-rev-date" value="${esc(addDays(todayIso(), 2))}" /></div>
+            <div><label class="field-label">Notes (optional)</label><input type="text" id="m-rev-notes" placeholder="Practice problems, review formulas" /></div>
+            <div class="row" style="justify-content:flex-end;margin-top:8px;">
+              <button class="btn btn-outline btn-sm" data-action="close-modal">Cancel</button>
+              <button class="btn btn-primary btn-sm" data-action="submit-rev" ${!d.lectures.length ? 'disabled' : ''}>Schedule</button>
+            </div>
+          </div>
+        `); return;
+      }
+      if (act === 'submit-rev') {
+        const lecId = document.getElementById('m-rev-lec').value;
+        const lec = state.lectures.find(l => l.id === lecId);
+        if (!lec) return;
+        state.revisions.push({
+          id: uid(), semesterId: lec.semesterId, subjectId: lec.subjectId, lectureId: lec.id, lectureTitle: lec.title,
+          scheduledDate: document.getElementById('m-rev-date').value || addDays(todayIso(), 1),
+          notes: (document.getElementById('m-rev-notes').value || '').trim(),
+          completed: false
+        });
+        saveState(); closeModal(); render(); showToast('Revision scheduled'); return;
+      }
+      if (act === 'toggle-rev') {
+        const r = state.revisions.find(x => x.id === btn.dataset.id);
+        if (r) { r.completed = !r.completed; recordTodaySnapshot(r.semesterId); saveState(); render(); }
+        return;
+      }
+      if (act === 'delete-rev') {
+        state.revisions = state.revisions.filter(x => x.id !== btn.dataset.id);
+        saveState(); render(); return;
+      }
+
+      // Analytics Print/PDF
+      if (act === 'print-report') { window.print(); return; }
+
+      // Notes
+      if (act === 'set-notes-tab') { ui.notesTab = btn.dataset.tab; render(); return; }
+      if (act === 'modal-add-note' || act === 'modal-edit-note') {
+        const d = semData();
+        const existing = act === 'modal-edit-note' ? state.notes.find(n => n.id === btn.dataset.id) : null;
+        openModal(`
+          <h2 style="font-size:20px;margin-bottom:12px;">${existing ? 'Edit Note' : 'New Study Note'}</h2>
+          <div class="stack-sm">
+            <div><label class="field-label">Title</label><input type="text" id="m-note-title" value="${esc(existing?.title || '')}" placeholder="e.g. Calculus Formulas" /></div>
+            <div>
+              <label class="field-label">Subject (optional)</label>
+              <select id="m-note-sub">
+                <option value="">General</option>
+                ${d.subjects.map(s => `<option value="${esc(s.id)}" ${existing?.subjectId === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div><label class="field-label">Content</label><textarea id="m-note-content" style="min-height:140px;">${esc(existing?.content || '')}</textarea></div>
+            <div class="row" style="justify-content:flex-end;margin-top:8px;">
+              <button class="btn btn-outline btn-sm" data-action="close-modal">Cancel</button>
+              <button class="btn btn-primary btn-sm" data-action="submit-note" data-id="${esc(existing?.id || '')}">Save Note</button>
+            </div>
+          </div>
+        `); return;
+      }
+      if (act === 'submit-note') {
+        const title = (document.getElementById('m-note-title').value || '').trim();
+        if (!title) { showToast('Note title required.'); return; }
+        const content = (document.getElementById('m-note-content').value || '').trim();
+        const subjectId = document.getElementById('m-note-sub').value;
+        const id = btn.dataset.id;
+        if (id) {
+          const n = state.notes.find(x => x.id === id);
+          if (n) Object.assign(n, { title, content, subjectId, updatedAt: Date.now() });
+        } else {
+          state.notes.unshift({ id: uid(), semesterId: viewingSemester().id, subjectId, title, content, updatedAt: Date.now() });
+        }
+        saveState(); closeModal(); render(); showToast('Note saved'); return;
+      }
+      if (act === 'delete-note') {
+        state.notes = state.notes.filter(x => x.id !== btn.dataset.id);
+        saveState(); render(); return;
+      }
+
+      // Semesters
+      if (act === 'modal-add-semester') {
+        openModal(`
+          <h2 style="font-size:20px;margin-bottom:12px;">Start New Semester</h2>
+          <div class="stack-sm">
+            <div><label class="field-label">Semester Name</label><input type="text" id="m-sem-name" placeholder="e.g. Spring 2027" /></div>
+            <div><label class="field-label">Target Completion Date</label><input type="date" id="m-sem-end" value="${esc(addDays(todayIso(), 90))}" /></div>
+            <label class="row" style="font-size:13px;"><input type="checkbox" id="m-sem-arch" checked style="width:auto;" /> Archive previous active semester safely</label>
+            <div class="row" style="justify-content:flex-end;margin-top:8px;">
+              <button class="btn btn-outline btn-sm" data-action="close-modal">Cancel</button>
+              <button class="btn btn-primary btn-sm" data-action="submit-sem">Create Semester</button>
+            </div>
+          </div>
+        `); return;
+      }
+      if (act === 'submit-sem') {
+        const name = (document.getElementById('m-sem-name').value || '').trim();
+        if (!name) { showToast('Semester name required.'); return; }
+        const archivePrev = document.getElementById('m-sem-arch').checked;
+        state.semesters.forEach(s => {
+          if (s.active) { s.active = false; if (archivePrev) s.archived = true; }
+        });
+        const newId = uid();
+        state.semesters.unshift({
+          id: newId, name, startDate: todayIso(),
+          targetEndDate: document.getElementById('m-sem-end').value || addDays(todayIso(), 90),
+          examDate: '', active: true, archived: false, createdAt: Date.now()
+        });
+        ui.viewingSemId = newId;
+        saveState(); closeModal(); render(); showToast(`Started ${name}`); return;
+      }
+      if (act === 'inspect-sem') { ui.viewingSemId = btn.dataset.id; render(); return; }
+      if (act === 'activate-sem') {
+        state.semesters.forEach(s => {
+          s.active = s.id === btn.dataset.id;
+          if (s.active) s.archived = false;
+        });
+        ui.viewingSemId = null;
+        saveState(); render(); showToast('Active semester switched'); return;
+      }
+      if (act === 'archive-sem') {
+        const s = state.semesters.find(x => x.id === btn.dataset.id);
+        if (s) { s.archived = true; s.active = false; saveState(); render(); showToast('Semester archived safely'); }
+        return;
+      }
+
+      // Settings & Profile
+      if (act === 'set-theme') { state.profile.theme = btn.dataset.themeId; saveState(); render(); return; }
+      if (act === 'modal-edit-profile') {
+        openModal(`
+          <h2 style="font-size:20px;margin-bottom:12px;">Edit Profile</h2>
+          <div class="stack-sm">
+            <div><label class="field-label">Your Name</label><input type="text" id="m-prof-name" value="${esc(state.profile.displayName)}" /></div>
+            <div><label class="field-label">Course / Major</label><input type="text" id="m-prof-prog" value="${esc(state.profile.program)}" /></div>
+            <div class="row" style="justify-content:flex-end;margin-top:8px;">
+              <button class="btn btn-outline btn-sm" data-action="close-modal">Cancel</button>
+              <button class="btn btn-primary btn-sm" data-action="submit-profile">Save</button>
+            </div>
+          </div>
+        `); return;
+      }
+      if (act === 'submit-profile') {
+        state.profile.displayName = (document.getElementById('m-prof-name').value || '').trim() || 'Scholar';
+        state.profile.program = (document.getElementById('m-prof-prog').value || '').trim() || 'StudyFlow Workspace';
+        saveState(); closeModal(); render(); showToast('Profile updated'); return;
+      }
+      if (act === 'modal-edit-exam') {
+        openModal(`
+          <h2 style="font-size:20px;margin-bottom:12px;">Exam Countdown</h2>
+          <div class="stack-sm">
+            <div><label class="field-label">Exam Title</label><input type="text" id="m-ex-title" value="${esc(state.profile.examTitle)}" placeholder="e.g. Final Exams" /></div>
+            <div><label class="field-label">Exam Date</label><input type="date" id="m-ex-date" value="${esc(state.profile.examDate)}" /></div>
+            <div class="row" style="justify-content:flex-end;margin-top:8px;">
+              <button class="btn btn-outline btn-sm" data-action="clear-exam">Clear</button>
+              <button class="btn btn-primary btn-sm" data-action="submit-exam">Save</button>
+            </div>
+          </div>
+        `); return;
+      }
+      if (act === 'submit-exam') {
+        state.profile.examTitle = (document.getElementById('m-ex-title').value || '').trim();
+        state.profile.examDate = document.getElementById('m-ex-date').value || '';
+        saveState(); closeModal(); render(); showToast('Exam countdown saved'); return;
+      }
+      if (act === 'clear-exam') {
+        state.profile.examTitle = ''; state.profile.examDate = '';
+        saveState(); closeModal(); render(); showToast('Exam countdown cleared'); return;
+      }
+
+      // Firebase Actions
+      if (act === 'save-fb-config') {
+        const raw = (document.getElementById('fb-config-input').value || '').trim();
+        try {
+          const parsed = JSON.parse(raw);
+          if (!parsed.apiKey || !parsed.projectId) throw new Error('Config must include apiKey and projectId.');
+          localStorage.setItem(FB_CONFIG_KEY, JSON.stringify(parsed));
+          await initFirebaseIfConfigured(false);
+        } catch (err) {
+          showToast('Invalid Firebase JSON: ' + err.message);
+        }
+        return;
+      }
+      if (act === 'clear-fb-config') {
+        localStorage.removeItem(FB_CONFIG_KEY);
+        cloud.configured = false; cloud.ready = false; cloud.user = null;
+        showToast('Firebase config cleared'); render(); return;
+      }
+      if (act === 'firebase-signin') { await signInWithGoogleFirebase(); return; }
+      if (act === 'firebase-signout') { await signOutFirebase(); return; }
+      if (act === 'cloud-sync') { await syncFirestoreCloud('sync'); return; }
+      if (act === 'cloud-backup') { await syncFirestoreCloud('backup'); return; }
+      if (act === 'cloud-restore') { await syncFirestoreCloud('restore'); return; }
+
+      // Gemini AI Actions
+      if (act === 'save-quick-gemini-key' || act === 'save-settings-gemini-key') {
+        const input = document.getElementById(act === 'save-quick-gemini-key' ? 'quick-gemini-key' : 'settings-gemini-key');
+        const val = (input?.value || '').trim();
+        if (!val) { showToast('Enter a valid Gemini API key.'); return; }
+        geminiApiKey = val;
+        showToast('Gemini AI key set in memory for this session!');
+        render(); return;
+      }
+      if (act === 'clear-gemini-key') {
+        geminiApiKey = '';
+        showToast('Gemini AI key cleared.'); render(); return;
+      }
+      if (act === 'set-ai-tab') { ui.aiTab = btn.dataset.tab; render(); return; }
+      if (act === 'clear-ai-image') { ui.aiImageData = null; ui.aiImageMime = null; render(); return; }
+
+      if (act === 'send-ai-chat') {
+        const input = document.getElementById('ai-chat-input');
+        const prompt = (input?.value || '').trim();
+        if (!prompt && !ui.aiImageData) return;
+        const userMsg = { role: 'user', text: prompt || 'Analyze this study photo.', imageData: ui.aiImageData, imageMime: ui.aiImageMime };
+        ui.aiMessages.push(userMsg);
+        ui.aiImageData = null; ui.aiImageMime = null;
+        ui.aiLoading = true;
+        render();
+        try {
+          const contents = ui.aiMessages.slice(-10).map(m => {
+            const parts = [{ text: m.text }];
+            if (m.imageData && m.imageMime) {
+              parts.push({ inlineData: { mimeType: m.imageMime, data: m.imageData.split(',')[1] } });
+            }
+            return { role: m.role === 'ai' ? 'model' : 'user', parts };
+          });
+          const reply = await callGemini({ contents, systemInstruction: buildSyllabusContext() });
+          ui.aiMessages.push({ role: 'ai', text: reply });
+        } catch (err) {
+          ui.aiMessages.push({ role: 'ai', text: '⚠️ ' + (err?.message || 'Gemini request failed.') });
+        } finally {
+          ui.aiLoading = false; render();
+        }
+        return;
+      }
+
+      if (act === 'save-ai-msg-note') {
+        const msg = ui.aiMessages[Number(btn.dataset.idx)];
+        if (!msg) return;
+        state.notes.unshift({
+          id: uid(), semesterId: viewingSemester().id, subjectId: '',
+          title: 'Gemini Tutor Note • ' + shortDate(todayIso()),
+          content: msg.text, updatedAt: Date.now()
+        });
+        saveState(); showToast('Saved reply to Notes Vault!'); return;
+      }
+
+      if (act === 'generate-ai-brief') {
+        const subId = document.getElementById('ai-brief-subject').value;
+        const topic = (document.getElementById('ai-brief-topic').value || '').trim();
+        const sub = state.subjects.find(s => s.id === subId);
+        const target = [sub?.name, topic].filter(Boolean).join(' — ');
+        if (!target) { showToast('Pick a subject or enter a topic.'); return; }
+        ui.aiBriefSubjectId = subId;
+        ui.aiLoading = true; render();
+        try {
+          const prompt = `Create a crisp, exam-ready Study Brief for: ${target}. Include:
+1. Core Concepts (3-5 bullets)
+2. Key Terms / Formulas
+3. Common Exam Pitfalls
+4. 30-Second Quick Recap`;
+          ui.aiBriefOutput = await callGemini({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            systemInstruction: buildSyllabusContext()
+          });
+        } catch (err) {
+          showToast(err?.message || 'Failed to generate study brief.');
+        } finally {
+          ui.aiLoading = false; render();
+        }
+        return;
+      }
+
+      if (act === 'save-ai-brief-note') {
+        if (!ui.aiBriefOutput) return;
+        const sub = state.subjects.find(s => s.id === ui.aiBriefSubjectId);
+        state.notes.unshift({
+          id: uid(), semesterId: viewingSemester().id, subjectId: ui.aiBriefSubjectId || '',
+          title: `Study Brief: ${sub?.name || 'Custom Topic'}`,
+          content: ui.aiBriefOutput, updatedAt: Date.now()
+        });
+        saveState(); showToast('Study Brief saved to Notes Vault!'); return;
+      }
+
+      if (act === 'generate-ai-quiz') {
+        const subId = document.getElementById('ai-quiz-subject').value;
+        const diff = document.getElementById('ai-quiz-diff').value;
+        const topic = (document.getElementById('ai-quiz-topic').value || '').trim();
+        const sub = state.subjects.find(s => s.id === subId);
+        const target = [sub?.name, topic].filter(Boolean).join(' — ') || 'General Study Skills';
+        ui.aiLoading = true; ui.aiQuiz = null; ui.aiQuizAnswers = {}; render();
+        try {
+          const schema = {
+            type: 'OBJECT',
+            properties: {
+              title: { type: 'STRING' },
+              questions: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    question: { type: 'STRING' },
+                    options: { type: 'ARRAY', items: { type: 'STRING' } },
+                    correctIndex: { type: 'INTEGER' },
+                    explanation: { type: 'STRING' }
+                  },
+                  required: ['question', 'options', 'correctIndex', 'explanation']
+                }
+              }
+            },
+            required: ['title', 'questions']
+          };
+          const jsonText = await callGemini({
+            contents: [{ role: 'user', parts: [{ text: `Generate a 5-question ${diff} multiple-choice study quiz with 4 options per question for: ${target}.` }] }],
+            systemInstruction: buildSyllabusContext(),
+            jsonSchema: schema
+          });
+          ui.aiQuiz = JSON.parse(jsonText);
+        } catch (err) {
+          showToast(err?.message || 'Quiz generation failed.');
+        } finally {
+          ui.aiLoading = false; render();
+        }
+        return;
+      }
+
+      if (act === 'answer-quiz') {
+        ui.aiQuizAnswers[Number(btn.dataset.qi)] = Number(btn.dataset.oi);
+        render(); return;
+      }
+
+      // Local JSON Export
+      if (act === 'export-json') {
+        const totalRecords = state.semesters.length + state.subjects.length + state.lectures.length + state.notes.length + state.tasks.length;
+        state.backups.unshift({ id: uid(), label: 'Local JSON Export', recordCount: totalRecords, at: Date.now() });
+        state.backups = state.backups.slice(0, 10);
+        saveState();
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `studyflow-backup-${todayIso()}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast(`Exported backup (${totalRecords} records)`);
+        render(); return;
+      }
+
+      if (act === 'request-browser-notif') {
+        if (!('Notification' in window)) { showToast('Browser notifications not supported here.'); return; }
+        const perm = await Notification.requestPermission();
+        if (perm === 'granted') {
+          new Notification('StudyFlow Reminders Active', { body: 'You will receive study reminders when open.' });
+          showToast('Notifications enabled!');
+        } else {
+          showToast('Notification permission denied.');
+        }
+        return;
+      }
+    });
+
+    // Delegated input & file change handlers
+    document.addEventListener('input', e => {
+      if (e.target.id === 'note-search-input') {
+        ui.noteSearch = e.target.value;
+        const cursor = e.target.selectionStart;
+        render();
+        const el = document.getElementById('note-search-input');
+        if (el) { el.focus(); el.setSelectionRange(cursor, cursor); }
+      }
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && e.target.id === 'ai-chat-input') {
+        e.preventDefault();
+        document.querySelector('[data-action="send-ai-chat"]')?.click();
+      }
+    });
+
+    document.addEventListener('change', e => {
+      if (e.target.id === 'ai-photo-input') {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        if (!file.type.startsWith('image/')) { showToast('Please pick an image file.'); return; }
+        if (file.size > 4 * 1024 * 1024) { showToast('Image must be under 4 MB.'); return; }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const safeUrl = safeImageDataUrl(reader.result);
+          if (!safeUrl) { showToast('Unsupported image format.'); return; }
+          ui.aiImageData = safeUrl;
+          ui.aiImageMime = file.type;
+          render();
+        };
+        reader.readAsDataURL(file);
+      }
+
+      if (e.target.id === 'm-import-file') {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const ta = document.getElementById('m-import-text');
+          if (ta) ta.value = String(reader.result || '').slice(0, 60000);
+        };
+        reader.readAsText(file);
+      }
+
+      if (e.target.id === 'import-json-input') {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || ''));
+            if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.semesters)) {
+              throw new Error('Not a valid StudyFlow backup JSON.');
+            }
+            state = sanitizeWorkspace(parsed);
+            saveState();
+            render();
+            showToast('Workspace restored from JSON backup!');
+          } catch (err) {
+            showToast('Restore failed: ' + err.message);
+          }
+        };
+        reader.readAsText(file);
+      }
+    });
+
+    // --- Boot ---
+    render();
+    initFirebaseIfConfigured(true);
+    setTimeout(() => document.getElementById('splash')?.classList.add('hidden'), 850);
+  </script>
+</body>
+</html>

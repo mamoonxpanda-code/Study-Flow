@@ -130,6 +130,7 @@ private fun StudyFlowOfflineShell(
     }
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var selectedSubjectId by rememberSaveable { mutableStateOf<String?>(null) }
     var moreSubScreen by rememberSaveable { mutableStateOf(MoreDestination.HUB) }
 
     BoxWithConstraints(
@@ -202,6 +203,7 @@ private fun StudyFlowOfflineShell(
                         NavigationRailItem(
                             selected = selected,
                             onClick = {
+                                if (tab.index == 1 && selectedTab == 1) selectedSubjectId = null
                                 selectedTab = tab.index
                                 if (tab.index == 4) moreSubScreen = MoreDestination.HUB
                             },
@@ -230,9 +232,18 @@ private fun StudyFlowOfflineShell(
                     ) {
                         MainTabBody(
                             selectedTab = selectedTab,
+                            selectedSubjectId = selectedSubjectId,
                             state = state,
                             viewModel = viewModel,
-                            onSelectTab = { selectedTab = it },
+                            onSelectTab = { idx ->
+                                if (idx == 1 && selectedTab == 1) selectedSubjectId = null
+                                selectedTab = idx
+                            },
+                            onSelectSubject = { selectedSubjectId = it },
+                            onOpenSubject = { subjectId ->
+                                selectedSubjectId = subjectId
+                                selectedTab = 1
+                            },
                             onOpenMoreSub = { sub ->
                                 selectedTab = 4
                                 moreSubScreen = sub
@@ -250,6 +261,7 @@ private fun StudyFlowOfflineShell(
                     FloatingCapsuleNavBar(
                         selectedTab = selectedTab,
                         onSelectTab = { idx ->
+                            if (idx == 1 && selectedTab == 1) selectedSubjectId = null
                             selectedTab = idx
                             if (idx == 4) moreSubScreen = MoreDestination.HUB
                         }
@@ -263,9 +275,18 @@ private fun StudyFlowOfflineShell(
                 ) {
                     MainTabBody(
                         selectedTab = selectedTab,
+                        selectedSubjectId = selectedSubjectId,
                         state = state,
                         viewModel = viewModel,
-                        onSelectTab = { selectedTab = it },
+                        onSelectTab = { idx ->
+                            if (idx == 1 && selectedTab == 1) selectedSubjectId = null
+                            selectedTab = idx
+                        },
+                        onSelectSubject = { selectedSubjectId = it },
+                        onOpenSubject = { subjectId ->
+                            selectedSubjectId = subjectId
+                            selectedTab = 1
+                        },
                         onOpenMoreSub = { sub ->
                             selectedTab = 4
                             moreSubScreen = sub
@@ -384,9 +405,12 @@ private fun FloatingCapsuleNavBar(
 @Composable
 private fun MainTabBody(
     selectedTab: Int,
+    selectedSubjectId: String?,
     state: com.example.ui.viewmodel.StudyFlowUiState,
     viewModel: StudyFlowViewModel,
     onSelectTab: (Int) -> Unit,
+    onSelectSubject: (String?) -> Unit,
+    onOpenSubject: (String) -> Unit,
     onOpenMoreSub: (MoreDestination) -> Unit
 ) {
     AnimatedContent(
@@ -402,6 +426,7 @@ private fun MainTabBody(
             0 -> HomeDashboardScreen(
                 state = state,
                 onNavigateTab = onSelectTab,
+                onOpenSubject = onOpenSubject,
                 onOpenRevisions = { onOpenMoreSub(MoreDestination.REVISIONS) },
                 onOpenAnalytics = { onOpenMoreSub(MoreDestination.ANALYTICS) },
                 onOpenNotes = { onOpenMoreSub(MoreDestination.NOTES) },
@@ -409,7 +434,12 @@ private fun MainTabBody(
                 onToggleTask = { task, done -> viewModel.toggleTaskCompleted(task, done) },
                 onGeneratePlan = { viewModel.generateOrRecalculatePlan(true) }
             )
-            1 -> SyllabusScreen(state = state, viewModel = viewModel)
+            1 -> SyllabusScreen(
+                state = state,
+                viewModel = viewModel,
+                selectedSubjectId = selectedSubjectId,
+                onSelectSubject = onSelectSubject
+            )
             2 -> PlannerScreen(state = state, viewModel = viewModel)
             3 -> CalendarScreen(state = state, viewModel = viewModel)
             else -> MoreHubScreen(
@@ -419,3 +449,4 @@ private fun MainTabBody(
         }
     }
 }
+

@@ -188,23 +188,21 @@ class SmartLecturePlannerEngine(
     }
 
     /**
-     * Quick blueprint generator allowing users to enter desired totals (subjects, units, chapters,
-     * lectures) directly from the Planner wizard and scaffold clean syllabus placeholders.
+     * Quick blueprint generator allowing users to enter desired totals (subjects, units,
+     * lectures per unit) directly from the Planner wizard and scaffold clean syllabus entries.
      */
     suspend fun scaffoldQuickSyllabus(
         userId: String,
         semesterId: String,
         subjectCount: Int,
         unitsPerSubject: Int,
-        chaptersPerUnit: Int,
-        lecturesPerChapter: Int,
+        lecturesPerUnit: Int,
         defaultPriority: SubjectPriority
     ) {
         val now = System.currentTimeMillis()
         val safeSubjects = subjectCount.coerceIn(1, 15)
-        val safeUnits = unitsPerSubject.coerceIn(1, 10)
-        val safeChapters = chaptersPerUnit.coerceIn(1, 10)
-        val safeLectures = lecturesPerChapter.coerceIn(1, 20)
+        val safeUnits = unitsPerSubject.coerceIn(1, 12)
+        val safeLectures = lecturesPerUnit.coerceIn(1, 50)
         val palette = com.example.ui.theme.SubjectPalette
 
         val existingSubjects = repository.db.syllabusDao().getSubjectsForSemester(userId, semesterId)
@@ -236,34 +234,34 @@ class SmartLecturePlannerEngine(
                 )
                 repository.saveUnit(unit)
 
-                for (c in 1..safeChapters) {
-                    val chapter = ChapterEntity(
+                // Internal hidden container chapter to satisfy Room foreign key without exposing chapters in UI
+                val hiddenChapter = ChapterEntity(
+                    id = "unit_ch_${unit.id}",
+                    userId = userId,
+                    semesterId = semesterId,
+                    subjectId = subject.id,
+                    unitId = unit.id,
+                    title = unit.title,
+                    sortOrder = 0,
+                    createdAt = now,
+                    updatedAt = now
+                )
+                repository.saveChapter(hiddenChapter)
+
+                val unitLectures = (1..safeLectures).map { l ->
+                    LectureEntity(
                         userId = userId,
                         semesterId = semesterId,
                         subjectId = subject.id,
                         unitId = unit.id,
-                        title = "Chapter $c",
-                        sortOrder = c - 1,
-                        createdAt = now,
-                        updatedAt = now
+                        chapterId = hiddenChapter.id,
+                        title = "Lecture $l",
+                        sortOrder = l - 1,
+                        createdAt = now + l,
+                        updatedAt = now + l
                     )
-                    repository.saveChapter(chapter)
-
-                    for (l in 1..safeLectures) {
-                        val lecture = LectureEntity(
-                            userId = userId,
-                            semesterId = semesterId,
-                            subjectId = subject.id,
-                            unitId = unit.id,
-                            chapterId = chapter.id,
-                            title = "Lecture $l",
-                            sortOrder = l - 1,
-                            createdAt = now,
-                            updatedAt = now
-                        )
-                        repository.saveLecture(lecture)
-                    }
                 }
+                repository.saveLectures(unitLectures)
             }
         }
         repository.recordTodayAnalyticsSnapshot(userId, semesterId)

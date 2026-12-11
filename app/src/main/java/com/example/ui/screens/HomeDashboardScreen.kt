@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -16,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -26,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.data.local.SubjectEntity
 import com.example.data.local.TaskEntity
 import com.example.data.repository.DateUtils
 import com.example.domain.MotivationalQuotes
@@ -39,6 +43,7 @@ import java.util.Locale
 fun HomeDashboardScreen(
     state: StudyFlowUiState,
     onNavigateTab: (Int) -> Unit,
+    onOpenSubject: (String) -> Unit,
     onOpenRevisions: () -> Unit,
     onOpenAnalytics: () -> Unit,
     onOpenNotes: () -> Unit,
@@ -362,9 +367,99 @@ fun HomeDashboardScreen(
             }
         }
 
-        // Bento Quick Actions Grid (2x2)
+        // Vibrant Subject-Wise Progress Cards
         item {
             StaggeredEntrance(2) {
+                val unitsBySub = remember(state.units) { state.units.groupBy { it.subjectId } }
+                val lecsBySub = remember(state.lectures) { state.lectures.groupBy { it.subjectId } }
+
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionHeader(
+                        title = "Subject Progress",
+                        actionLabel = "All Subjects",
+                        onAction = { onNavigateTab(1) }
+                    )
+                    if (state.subjects.isEmpty()) {
+                        Surface(
+                            onClick = { onNavigateTab(1) },
+                            shape = RoundedCornerShape(22.dp),
+                            color = Color.Transparent,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("home_add_first_subject_card")
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(SubjectColorThemes[0].start, SubjectColorThemes[0].end)
+                                        )
+                                    )
+                                    .padding(18.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Add Your First Subject",
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = Color.White
+                                        )
+                                        Spacer(Modifier.height(3.dp))
+                                        Text(
+                                            text = "Create colorful subjects with units and auto-numbered lectures",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Color.White.copy(alpha = 0.88f)
+                                        )
+                                    }
+                                    Spacer(Modifier.width(10.dp))
+                                    Surface(shape = CircleShape, color = Color.White.copy(alpha = 0.24f)) {
+                                        Icon(
+                                            Icons.Rounded.Add,
+                                            contentDescription = "Add subject",
+                                            tint = Color.White,
+                                            modifier = Modifier.padding(10.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("home_subject_progress_row")
+                        ) {
+                            items(state.subjects, key = { it.id }) { subject ->
+                                val subUnits = unitsBySub[subject.id].orEmpty().size
+                                val subLecs = lecsBySub[subject.id].orEmpty()
+                                val done = subLecs.count { it.completed }
+                                val total = subLecs.size
+                                val pct = if (total == 0) 0 else ((done * 100f) / total).toInt().coerceIn(0, 100)
+
+                                HomeSubjectProgressCard(
+                                    subject = subject,
+                                    unitCount = subUnits,
+                                    completedLectures = done,
+                                    totalLectures = total,
+                                    progressPercent = pct,
+                                    onClick = { onOpenSubject(subject.id) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bento Quick Actions Grid (2x2)
+        item {
+            StaggeredEntrance(3) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SectionHeader(title = "Quick Workspace")
                     Row(
@@ -372,7 +467,7 @@ fun HomeDashboardScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         BentoActionTile(
-                            title = "Syllabus Tree",
+                            title = "Subjects & Units",
                             subtitle = "${state.totalSubjects} subjects • ${state.totalLectures} lectures",
                             icon = Icons.Rounded.MenuBook,
                             accent = MaterialTheme.colorScheme.primary,
@@ -447,7 +542,7 @@ fun HomeDashboardScreen(
                     ) {
                         CompactChipMetric("Subjects", state.totalSubjects, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
                         CompactChipMetric("Units", state.totalUnits, MaterialTheme.colorScheme.secondary, Modifier.weight(1f))
-                        CompactChipMetric("Chapters", state.totalChapters, IndigoAccent, Modifier.weight(1f))
+                        CompactChipMetric("Lectures", state.totalLectures, IndigoAccent, Modifier.weight(1f))
                     }
                 }
             }
@@ -732,3 +827,133 @@ private fun CompactChipMetric(
         }
     }
 }
+
+@Composable
+private fun HomeSubjectProgressCard(
+    subject: SubjectEntity,
+    unitCount: Int,
+    completedLectures: Int,
+    totalLectures: Int,
+    progressPercent: Int,
+    onClick: () -> Unit
+) {
+    val (gradStart, gradEnd) = remember(subject.colorHex) { subjectGradientFor(subject.colorHex) }
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(22.dp),
+        color = Color.Transparent,
+        shadowElevation = 6.dp,
+        modifier = Modifier
+            .width(214.dp)
+            .testTag("home_subject_card_${subject.id}")
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(gradStart, gradEnd),
+                        start = Offset(0f, 0f),
+                        end = Offset(520f, 360f)
+                    )
+                )
+                .border(
+                    1.dp,
+                    Color.White.copy(alpha = 0.34f),
+                    RoundedCornerShape(22.dp)
+                )
+        ) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(Color.White.copy(alpha = 0.20f), Color.Transparent),
+                            center = Offset(420f, 40f),
+                            radius = 280f
+                        )
+                    )
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(15.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color.Black.copy(alpha = 0.24f)
+                    ) {
+                        Text(
+                            text = subject.code.ifBlank { "${unitCount}U" }.uppercase(),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = MonoFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        )
+                    }
+                    Text(
+                        text = "$progressPercent%",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = MonoFontFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = Color.White
+                    )
+                }
+
+                Text(
+                    text = subject.name,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(7.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.Black.copy(alpha = 0.22f))
+                ) {
+                    if (progressPercent > 0) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth((progressPercent / 100f).coerceIn(0.06f, 1f))
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.White)
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "$completedLectures/$totalLectures lectures",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color.White.copy(alpha = 0.92f)
+                    )
+                    Text(
+                        text = "$unitCount ${if (unitCount == 1) "unit" else "units"}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.84f)
+                    )
+                }
+            }
+        }
+    }
+}
+

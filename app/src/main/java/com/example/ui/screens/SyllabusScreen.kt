@@ -1,29 +1,38 @@
 package com.example.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -31,10 +40,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.local.*
-import com.example.data.repository.DateUtils
-import com.example.domain.DraftChapter
-import com.example.domain.DraftUnit
 import com.example.domain.ParsedSyllabusDraft
 import com.example.ui.components.*
 import com.example.ui.theme.*
@@ -52,6 +59,8 @@ private enum class LectureFilter(val label: String) {
 fun SyllabusScreen(
     state: StudyFlowUiState,
     viewModel: StudyFlowViewModel,
+    selectedSubjectId: String? = null,
+    onSelectSubject: (String?) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -60,999 +69,1325 @@ fun SyllabusScreen(
     var searchQuery by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(LectureFilter.ALL) }
 
-    val expandedSubjects = remember { mutableStateMapOf<String, Boolean>() }
-    val expandedUnits = remember { mutableStateMapOf<String, Boolean>() }
-    val expandedChapters = remember { mutableStateMapOf<String, Boolean>() }
-
     // Dialog states
-    var showSubjectDialog by remember { mutableStateOf<SubjectEntity?>(null) }
-    var addingNewSubject by remember { mutableStateOf(false) }
-
-    var unitDialogParentSubjectId by remember { mutableStateOf<String?>(null) }
+    var showAddSubjectDialog by remember { mutableStateOf(false) }
+    var editingSubject by remember { mutableStateOf<SubjectEntity?>(null) }
+    var addUnitForSubject by remember { mutableStateOf<SubjectEntity?>(null) }
     var editingUnit by remember { mutableStateOf<UnitEntity?>(null) }
-
-    var chapterDialogTarget by remember { mutableStateOf<Pair<String, String>?>(null) } // subjectId, unitId
-    var editingChapter by remember { mutableStateOf<ChapterEntity?>(null) }
-
-    var lectureDialogTarget by remember { mutableStateOf<Triple<String, String, String>?>(null) } // sub, unit, chap
+    var addLectureForUnit by remember { mutableStateOf<UnitEntity?>(null) }
+    var bulkAddForUnit by remember { mutableStateOf<UnitEntity?>(null) }
     var editingLecture by remember { mutableStateOf<LectureEntity?>(null) }
+    var scheduleRevisionLecture by remember { mutableStateOf<LectureEntity?>(null) }
+    var confirmDeleteSubject by remember { mutableStateOf<SubjectEntity?>(null) }
+    var confirmDeleteUnit by remember { mutableStateOf<UnitEntity?>(null) }
+    var parsedDraft by remember { mutableStateOf<ParsedSyllabusDraft?>(null) }
+    var isParsingPdf by remember { mutableStateOf(false) }
 
-    var revisionLectureTarget by remember { mutableStateOf<LectureEntity?>(null) }
-
-    var confirmDeleteTitle by remember { mutableStateOf<String?>(null) }
-    var confirmDeleteAction by remember { mutableStateOf<(() -> Unit)?>(null) }
-
-    var pdfDraftReview by remember { mutableStateOf<ParsedSyllabusDraft?>(null) }
-    var isExtractingPdf by remember { mutableStateOf(false) }
-
-    val pdfPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
+    val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
+            isParsingPdf = true
             scope.launch {
-                isExtractingPdf = true
-                pdfDraftReview = viewModel.extractPdfDraft(context, uri)
-                isExtractingPdf = false
+                runCatching { viewModel.extractPdfDraft(context, uri) }
+                    .onSuccess { draft -> parsedDraft = draft }
+                isParsingPdf = false
             }
         }
     }
 
-    val bookmarkedLectureIds = remember(state.bookmarks) { state.bookmarks.map { it.lectureId }.toSet() }
+    val activeSubject = remember(state.subjects, selectedSubjectId) {
+        if (selectedSubjectId == null) null else state.subjects.firstOrNull { it.id == selectedSubjectId }
+    }
 
-    val filteredLectures = remember(state.lectures, searchQuery, filter) {
-        val q = searchQuery.trim().lowercase()
-        state.lectures.filter { lec ->
-            val matchesFilter = when (filter) {
-                LectureFilter.ALL -> true
-                LectureFilter.PENDING -> !lec.completed
-                LectureFilter.COMPLETED -> lec.completed
-            }
-            val matchesQuery = q.isBlank() ||
-                lec.title.lowercase().contains(q) ||
-                lec.description.lowercase().contains(q)
-            matchesFilter && matchesQuery
+    // Clear invalid selection if the subject was deleted
+    LaunchedEffect(selectedSubjectId, activeSubject) {
+        if (selectedSubjectId != null && activeSubject == null) {
+            onSelectSubject(null)
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .testTag("syllabus_list"),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 92.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Header + Overall Progress Card
-            item {
-                StudyFlowGlassCard(glowAccent = true) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = state.viewingSemester?.name ?: "Syllabus",
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = TextPrimary
-                            )
-                            Text(
-                                text = "${state.completedLectures}/${state.totalLectures} lectures completed • ${state.totalSubjects} subjects",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary
-                            )
-                        }
-                        Text(
-                            text = "${state.overallProgressPercent}%",
-                            style = MaterialTheme.typography.headlineLarge.copy(fontFamily = MonoFontFamily),
-                            color = ElectricBlueBright
-                        )
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    AnimatedGlowProgressBar(progress = state.overallProgressPercent / 100f)
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                            onClick = { addingNewSubject = true },
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("add_subject_button")
-                        ) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Add Subject")
-                        }
-                        OutlinedButton(
-                            onClick = { pdfPickerLauncher.launch(arrayOf("application/pdf")) },
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("upload_pdf_syllabus_button")
-                        ) {
-                            if (isExtractingPdf) {
-                                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                            } else {
-                                Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Import PDF")
-                            }
-                        }
-                    }
-                }
-            }
+    BackHandler(enabled = activeSubject != null) {
+        onSelectSubject(null)
+    }
 
-            // Search + Filter Row
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search subjects, units, chapters, lectures...") },
-                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "Search syllabus") },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(Icons.Rounded.Close, contentDescription = "Clear search")
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("syllabus_search_input")
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        LectureFilter.entries.forEach { option ->
-                            FilterChip(
-                                selected = filter == option,
-                                onClick = { filter = option },
-                                label = { Text(option.label) },
-                                modifier = Modifier.testTag("syllabus_filter_${option.name.lowercase()}")
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (state.subjects.isEmpty()) {
-                item {
-                    StudyFlowEmptyState(
-                        icon = Icons.Rounded.MenuBook,
-                        title = "Build Your Course Syllabus",
-                        subtitle = "Organize any course into Subjects, Units, Chapters, and Lectures manually or by uploading a syllabus PDF.",
-                        actionLabel = "Add First Subject",
-                        onAction = { addingNewSubject = true }
-                    )
-                }
+    AnimatedContent(
+        targetState = activeSubject,
+        transitionSpec = {
+            if (targetState != null) {
+                (fadeIn(tween(220)) + slideInHorizontally(tween(240)) { it / 6 }) togetherWith
+                    (fadeOut(tween(180)) + slideOutHorizontally(tween(200)) { -it / 8 })
             } else {
-                items(state.subjects, key = { it.id }) { subject ->
-                    val subjectLectures = state.lectures.filter { it.subjectId == subject.id }
-                    val subjectDone = subjectLectures.count { it.completed }
-                    val subjectPct = if (subjectLectures.isEmpty()) 0 else ((subjectDone * 100f) / subjectLectures.size).toInt()
-                    val subjectUnits = state.units.filter { it.subjectId == subject.id }
-                    val isSubExpanded = expandedSubjects[subject.id] ?: (searchQuery.isNotBlank())
-                    val subColor = parseColorSafe(subject.colorHex)
-
-                    // Filter visibility when searching
-                    val q = searchQuery.trim().lowercase()
-                    val matchesSubject = q.isBlank() ||
-                        subject.name.lowercase().contains(q) ||
-                        subject.code.lowercase().contains(q) ||
-                        filteredLectures.any { it.subjectId == subject.id }
-
-                    if (matchesSubject) {
-                        StudyFlowGlassCard(
-                            glowAccent = subjectPct == 100 && subjectLectures.isNotEmpty(),
-                            contentPadding = PaddingValues(14.dp),
-                            modifier = Modifier.testTag("subject_card_${subject.id}")
-                        ) {
-                            // Subject Header
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { expandedSubjects[subject.id] = !isSubExpanded },
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(12.dp, 42.dp)
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(subColor)
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text(
-                                            text = subject.name,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = TextPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f, fill = false)
-                                        )
-                                        PriorityBadge(subject.priority)
-                                    }
-                                    Text(
-                                        text = buildString {
-                                            if (subject.code.isNotBlank()) append("${subject.code} • ")
-                                            append("${subjectUnits.size} units • $subjectDone/${subjectLectures.size} lectures ($subjectPct%)")
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = TextSecondary
-                                    )
-                                }
-                                Icon(
-                                    imageVector = if (isSubExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                                    contentDescription = "Toggle subject",
-                                    tint = TextSecondary
-                                )
-                            }
-
-                            Spacer(Modifier.height(10.dp))
-                            AnimatedGlowProgressBar(
-                                progress = subjectPct / 100f,
-                                height = 6.dp,
-                                accentColor = subColor
-                            )
-
-                            AnimatedVisibility(
-                                visible = isSubExpanded,
-                                enter = expandVertically() + fadeIn(),
-                                exit = shrinkVertically() + fadeOut()
-                            ) {
-                                Column(modifier = Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    // Subject Action Row
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        FilledTonalButton(
-                                            onClick = { unitDialogParentSubjectId = subject.id },
-                                            shape = RoundedCornerShape(10.dp),
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                                        ) {
-                                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("Add Unit")
-                                        }
-                                        Row {
-                                            IconButton(onClick = { viewModel.moveSubject(subject.id, -1) }) {
-                                                Icon(Icons.Rounded.ArrowUpward, contentDescription = "Move subject up", tint = TextSecondary, modifier = Modifier.size(18.dp))
-                                            }
-                                            IconButton(onClick = { viewModel.moveSubject(subject.id, 1) }) {
-                                                Icon(Icons.Rounded.ArrowDownward, contentDescription = "Move subject down", tint = TextSecondary, modifier = Modifier.size(18.dp))
-                                            }
-                                            IconButton(onClick = { showSubjectDialog = subject }) {
-                                                Icon(Icons.Rounded.Edit, contentDescription = "Edit subject", tint = ElectricBlue, modifier = Modifier.size(18.dp))
-                                            }
-                                            IconButton(onClick = {
-                                                confirmDeleteTitle = "Delete subject '${subject.name}' and all its units, chapters, and lectures?"
-                                                confirmDeleteAction = { viewModel.deleteSubject(subject) }
-                                            }) {
-                                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete subject", tint = CoralDanger, modifier = Modifier.size(18.dp))
-                                            }
-                                        }
-                                    }
-
-                                    if (subjectUnits.isEmpty()) {
-                                        Text(
-                                            text = "No units yet. Tap '+ Add Unit' to structure this subject.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = TextMuted
-                                        )
-                                    } else {
-                                        subjectUnits.forEach { unit ->
-                                            val unitLectures = state.lectures.filter { it.unitId == unit.id }
-                                            val unitDone = unitLectures.count { it.completed }
-                                            val unitPct = if (unitLectures.isEmpty()) 0 else ((unitDone * 100f) / unitLectures.size).toInt()
-                                            val unitChapters = state.chapters.filter { it.unitId == unit.id }
-                                            val isUnitExpanded = expandedUnits[unit.id] ?: true
-
-                                            Surface(
-                                                shape = RoundedCornerShape(14.dp),
-                                                color = LocalStudyFlowColors.current.cardElevated.copy(alpha = 0.65f),
-                                                border = BorderStroke(
-                                                    1.dp,
-                                                    if (unitPct == 100 && unitLectures.isNotEmpty()) EmeraldSuccess.copy(alpha = 0.55f)
-                                                    else LocalStudyFlowColors.current.cardBorder.copy(alpha = 0.6f)
-                                                )
-                                            ) {
-                                                Column(modifier = Modifier.padding(12.dp)) {
-                                                    Row(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .clickable { expandedUnits[unit.id] = !isUnitExpanded },
-                                                        verticalAlignment = Alignment.CenterVertically
-                                                    ) {
-                                                        Column(modifier = Modifier.weight(1f)) {
-                                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                                Text(unit.title, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                                                                if (unitPct == 100 && unitLectures.isNotEmpty()) {
-                                                                    Icon(Icons.Rounded.Verified, contentDescription = "Unit completed", tint = EmeraldSuccess, modifier = Modifier.size(16.dp))
-                                                                }
-                                                            }
-                                                            Text(
-                                                                text = "${unitChapters.size} chapters • $unitDone/${unitLectures.size} lectures ($unitPct%)",
-                                                                style = MaterialTheme.typography.labelSmall,
-                                                                color = TextSecondary
-                                                            )
-                                                        }
-                                                        IconButton(onClick = { chapterDialogTarget = subject.id to unit.id }) {
-                                                            Icon(Icons.Rounded.AddCircleOutline, contentDescription = "Add chapter", tint = ElectricBlueBright, modifier = Modifier.size(20.dp))
-                                                        }
-                                                        IconButton(onClick = { editingUnit = unit }) {
-                                                            Icon(Icons.Rounded.Edit, contentDescription = "Edit unit", tint = TextSecondary, modifier = Modifier.size(16.dp))
-                                                        }
-                                                        IconButton(onClick = {
-                                                            confirmDeleteTitle = "Delete unit '${unit.title}' and its chapters?"
-                                                            confirmDeleteAction = { viewModel.deleteUnit(unit) }
-                                                        }) {
-                                                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete unit", tint = CoralDanger, modifier = Modifier.size(16.dp))
-                                                        }
-                                                    }
-
-                                                    AnimatedVisibility(visible = isUnitExpanded) {
-                                                        Column(
-                                                            modifier = Modifier.padding(top = 8.dp),
-                                                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                                                        ) {
-                                                            if (unitChapters.isEmpty()) {
-                                                                Text(
-                                                                    text = "No chapters yet. Tap + to add a chapter.",
-                                                                    style = MaterialTheme.typography.bodySmall,
-                                                                    color = TextMuted
-                                                                )
-                                                            }
-                                                            unitChapters.forEach { chapter ->
-                                                                val chapAllLectures = state.lectures.filter { it.chapterId == chapter.id }
-                                                                val chapVisibleLectures = filteredLectures.filter { it.chapterId == chapter.id }
-                                                                val chapDone = chapAllLectures.count { it.completed }
-                                                                val chapPct = if (chapAllLectures.isEmpty()) 0 else ((chapDone * 100f) / chapAllLectures.size).toInt()
-                                                                val isChapExpanded = expandedChapters[chapter.id] ?: true
-
-                                                                Surface(
-                                                                    shape = RoundedCornerShape(12.dp),
-                                                                    color = MidnightBlack.copy(alpha = 0.55f),
-                                                                    border = BorderStroke(
-                                                                        1.dp,
-                                                                        if (chapPct == 100 && chapAllLectures.isNotEmpty()) EmeraldSuccess.copy(alpha = 0.5f)
-                                                                        else LocalStudyFlowColors.current.cardBorder.copy(alpha = 0.35f)
-                                                                    )
-                                                                ) {
-                                                                    Column(modifier = Modifier.padding(10.dp)) {
-                                                                        Row(
-                                                                            modifier = Modifier
-                                                                                .fillMaxWidth()
-                                                                                .clickable { expandedChapters[chapter.id] = !isChapExpanded },
-                                                                            verticalAlignment = Alignment.CenterVertically
-                                                                        ) {
-                                                                            Column(modifier = Modifier.weight(1f)) {
-                                                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                                                    Text(chapter.title, style = MaterialTheme.typography.titleSmall, color = ElectricBlueBright)
-                                                                                    if (chapPct == 100 && chapAllLectures.isNotEmpty()) {
-                                                                                        Text("DONE", style = MaterialTheme.typography.labelSmall, color = EmeraldSuccess)
-                                                                                    }
-                                                                                }
-                                                                                Text(
-                                                                                    "$chapDone/${chapAllLectures.size} lectures • $chapPct%",
-                                                                                    style = MaterialTheme.typography.labelSmall,
-                                                                                    color = TextMuted
-                                                                                )
-                                                                            }
-                                                                            IconButton(onClick = {
-                                                                                lectureDialogTarget = Triple(subject.id, unit.id, chapter.id)
-                                                                            }) {
-                                                                                Icon(Icons.Rounded.Add, contentDescription = "Add lecture", tint = CyanPulse, modifier = Modifier.size(18.dp))
-                                                                            }
-                                                                            IconButton(onClick = { editingChapter = chapter }) {
-                                                                                Icon(Icons.Rounded.Edit, contentDescription = "Edit chapter", tint = TextSecondary, modifier = Modifier.size(15.dp))
-                                                                            }
-                                                                            IconButton(onClick = {
-                                                                                confirmDeleteTitle = "Delete chapter '${chapter.title}' and its lectures?"
-                                                                                confirmDeleteAction = { viewModel.deleteChapter(chapter) }
-                                                                            }) {
-                                                                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete chapter", tint = CoralDanger, modifier = Modifier.size(15.dp))
-                                                                            }
-                                                                        }
-
-                                                                        AnimatedVisibility(visible = isChapExpanded) {
-                                                                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                                                if (chapVisibleLectures.isEmpty()) {
-                                                                                    Text(
-                                                                                        text = if (chapAllLectures.isEmpty()) "No lectures yet. Tap + to add." else "No lectures match current filter.",
-                                                                                        style = MaterialTheme.typography.bodySmall,
-                                                                                        color = TextMuted,
-                                                                                        modifier = Modifier.padding(vertical = 4.dp)
-                                                                                    )
-                                                                                }
-                                                                                chapVisibleLectures.forEach { lecture ->
-                                                                                    val isBookmarked = lecture.id in bookmarkedLectureIds
-                                                                                    Row(
-                                                                                        modifier = Modifier
-                                                                                            .fillMaxWidth()
-                                                                                            .clip(RoundedCornerShape(10.dp))
-                                                                                            .background(
-                                                                                                if (lecture.completed) EmeraldSuccess.copy(alpha = 0.08f)
-                                                                                                else Color.Transparent
-                                                                                            )
-                                                                                            .padding(vertical = 2.dp),
-                                                                                        verticalAlignment = Alignment.CenterVertically
-                                                                                    ) {
-                                                                                        AnimatedLectureCheckbox(
-                                                                                            checked = lecture.completed,
-                                                                                            onCheckedChange = { checked ->
-                                                                                                viewModel.toggleLectureCompleted(lecture, checked)
-                                                                                            },
-                                                                                            testTag = "lecture_check_${lecture.id}"
-                                                                                        )
-                                                                                        Column(modifier = Modifier.weight(1f)) {
-                                                                                            Text(
-                                                                                                text = lecture.title,
-                                                                                                style = MaterialTheme.typography.bodyMedium.copy(
-                                                                                                    textDecoration = if (lecture.completed) TextDecoration.LineThrough else TextDecoration.None
-                                                                                                ),
-                                                                                                color = if (lecture.completed) TextSecondary else TextPrimary
-                                                                                            )
-                                                                                            val meta = listOfNotNull(
-                                                                                                lecture.durationLabel.takeIf { it.isNotBlank() }?.let { "Ref: $it" },
-                                                                                                lecture.description.takeIf { it.isNotBlank() }
-                                                                                            ).joinToString(" • ")
-                                                                                            if (meta.isNotBlank()) {
-                                                                                                Text(
-                                                                                                    text = meta,
-                                                                                                    style = MaterialTheme.typography.labelSmall,
-                                                                                                    color = TextMuted,
-                                                                                                    maxLines = 1,
-                                                                                                    overflow = TextOverflow.Ellipsis
-                                                                                                )
-                                                                                            }
-                                                                                        }
-                                                                                        IconButton(onClick = { viewModel.toggleBookmark(lecture) }) {
-                                                                                            Icon(
-                                                                                                imageVector = if (isBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                                                                                                contentDescription = "Bookmark lecture",
-                                                                                                tint = if (isBookmarked) AmberWarning else TextMuted,
-                                                                                                modifier = Modifier.size(18.dp)
-                                                                                            )
-                                                                                        }
-                                                                                        IconButton(onClick = { revisionLectureTarget = lecture }) {
-                                                                                            Icon(
-                                                                                                Icons.Rounded.HistoryEdu,
-                                                                                                contentDescription = "Mark for revision",
-                                                                                                tint = IndigoAccent,
-                                                                                                modifier = Modifier.size(18.dp)
-                                                                                            )
-                                                                                        }
-                                                                                        IconButton(onClick = { editingLecture = lecture }) {
-                                                                                            Icon(
-                                                                                                Icons.Rounded.MoreVert,
-                                                                                                contentDescription = "Edit lecture",
-                                                                                                tint = TextSecondary,
-                                                                                                modifier = Modifier.size(18.dp)
-                                                                                            )
-                                                                                        }
-                                                                                    }
-                                                                                }
-                                                                            }
-                                                                        }
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                (fadeIn(tween(220)) + slideInHorizontally(tween(240)) { -it / 6 }) togetherWith
+                    (fadeOut(tween(180)) + slideOutHorizontally(tween(200)) { it / 8 })
             }
+        },
+        label = "syllabus_subject_detail_transition",
+        modifier = modifier.fillMaxSize()
+    ) { openedSubject ->
+        if (openedSubject == null) {
+            SubjectsOverviewArea(
+                state = state,
+                searchQuery = searchQuery,
+                onSearchChange = { searchQuery = it },
+                filter = filter,
+                onFilterChange = { filter = it },
+                isParsingPdf = isParsingPdf,
+                onAddSubject = { showAddSubjectDialog = true },
+                onImportPdf = { pdfLauncher.launch(arrayOf("application/pdf", "text/plain")) },
+                onOpenSubject = { onSelectSubject(it.id) },
+                onEditSubject = { editingSubject = it },
+                onDeleteSubject = { confirmDeleteSubject = it },
+                onMoveSubject = { id, dir -> viewModel.moveSubject(id, dir) }
+            )
+        } else {
+            SubjectDetailWorkspace(
+                subject = openedSubject,
+                state = state,
+                searchQuery = searchQuery,
+                onSearchChange = { searchQuery = it },
+                filter = filter,
+                onFilterChange = { filter = it },
+                onBack = { onSelectSubject(null) },
+                onEditSubject = { editingSubject = openedSubject },
+                onAddUnit = { addUnitForSubject = openedSubject },
+                onEditUnit = { editingUnit = it },
+                onDeleteUnit = { confirmDeleteUnit = it },
+                onAddLecture = { addLectureForUnit = it },
+                onBulkAddLectures = { bulkAddForUnit = it },
+                onEditLecture = { editingLecture = it },
+                onToggleLecture = { lec, done -> viewModel.toggleLectureCompleted(lec, done) },
+                onToggleBookmark = { lec -> viewModel.toggleBookmark(lec) },
+                onScheduleRevision = { lec -> scheduleRevisionLecture = lec }
+            )
         }
     }
 
     // --- DIALOGS ---
 
-    if (addingNewSubject || showSubjectDialog != null) {
+    if (showAddSubjectDialog || editingSubject != null) {
         SubjectEditorDialog(
-            existing = showSubjectDialog,
-            onDismiss = {
-                addingNewSubject = false
-                showSubjectDialog = null
-            },
+            existing = editingSubject,
+            defaultColorHex = SubjectPalette[state.subjects.size % SubjectPalette.size],
+            onDismiss = { showAddSubjectDialog = false; editingSubject = null },
             onSave = { name, code, priority, colorHex, examDate ->
-                viewModel.addOrUpdateSubject(showSubjectDialog, name, code, priority, colorHex, examDate)
-                addingNewSubject = false
-                showSubjectDialog = null
+                viewModel.addOrUpdateSubject(editingSubject, name, code, priority, colorHex, examDate)
+                showAddSubjectDialog = false
+                editingSubject = null
             }
         )
     }
 
-    if (unitDialogParentSubjectId != null || editingUnit != null) {
-        SimpleTitleDialog(
-            dialogTitle = if (editingUnit == null) "Add Unit" else "Edit Unit",
-            label = "Unit Title",
-            initialValue = editingUnit?.title ?: "",
-            onDismiss = {
-                unitDialogParentSubjectId = null
+    addUnitForSubject?.let { sub ->
+        val nextUnitNum = state.units.count { it.subjectId == sub.id } + 1
+        UnitTitleDialog(
+            title = "Add Unit to ${sub.name}",
+            initialValue = "Unit $nextUnitNum",
+            placeholder = "e.g., Unit $nextUnitNum: Mechanics",
+            onDismiss = { addUnitForSubject = null },
+            onConfirm = { title ->
+                viewModel.addOrUpdateUnit(subjectId = sub.id, title = title)
+                addUnitForSubject = null
+            }
+        )
+    }
+
+    editingUnit?.let { unit ->
+        UnitTitleDialog(
+            title = "Rename Unit",
+            initialValue = unit.title,
+            placeholder = "Unit name",
+            onDismiss = { editingUnit = null },
+            onConfirm = { title ->
+                viewModel.addOrUpdateUnit(existing = unit, subjectId = unit.subjectId, title = title)
                 editingUnit = null
-            },
-            onSave = { title ->
-                val subId = editingUnit?.subjectId ?: unitDialogParentSubjectId!!
-                viewModel.addOrUpdateUnit(editingUnit, subId, title)
-                unitDialogParentSubjectId = null
-                editingUnit = null
             }
         )
     }
 
-    if (chapterDialogTarget != null || editingChapter != null) {
-        SimpleTitleDialog(
-            dialogTitle = if (editingChapter == null) "Add Chapter" else "Edit Chapter",
-            label = "Chapter Title",
-            initialValue = editingChapter?.title ?: "",
-            onDismiss = {
-                chapterDialogTarget = null
-                editingChapter = null
-            },
-            onSave = { title ->
-                val subId = editingChapter?.subjectId ?: chapterDialogTarget!!.first
-                val unitId = editingChapter?.unitId ?: chapterDialogTarget!!.second
-                viewModel.addOrUpdateChapter(editingChapter, subId, unitId, title)
-                chapterDialogTarget = null
-                editingChapter = null
-            }
-        )
-    }
-
-    if (lectureDialogTarget != null || editingLecture != null) {
+    addLectureForUnit?.let { unit ->
+        val nextLecNum = state.lectures.count { it.unitId == unit.id } + 1
         LectureEditorDialog(
-            existing = editingLecture,
-            onDismiss = {
-                lectureDialogTarget = null
-                editingLecture = null
-            },
+            existing = null,
+            suggestedTitle = "Lecture $nextLecNum",
+            onDismiss = { addLectureForUnit = null },
             onSave = { title, desc, dur ->
-                val subId = editingLecture?.subjectId ?: lectureDialogTarget!!.first
-                val unitId = editingLecture?.unitId ?: lectureDialogTarget!!.second
-                val chapId = editingLecture?.chapterId ?: lectureDialogTarget!!.third
-                viewModel.addOrUpdateLecture(editingLecture, subId, unitId, chapId, title, desc, dur)
-                lectureDialogTarget = null
+                viewModel.addOrUpdateUnitLecture(
+                    existing = null,
+                    subjectId = unit.subjectId,
+                    unitId = unit.id,
+                    title = title,
+                    description = desc,
+                    durationLabel = dur
+                )
+                addLectureForUnit = null
+            }
+        )
+    }
+
+    bulkAddForUnit?.let { unit ->
+        val parentSub = state.subjects.firstOrNull { it.id == unit.subjectId }
+        val (gradStart, gradEnd) = subjectGradientFor(parentSub?.colorHex ?: SubjectPalette.first())
+        val existingCount = state.lectures.count { it.unitId == unit.id }
+        BulkAddLecturesDialog(
+            unitTitle = unit.title,
+            existingCount = existingCount,
+            accentStart = gradStart,
+            accentEnd = gradEnd,
+            onDismiss = { bulkAddForUnit = null },
+            onConfirm = { count, prefix ->
+                viewModel.bulkAddUnitLectures(
+                    subjectId = unit.subjectId,
+                    unitId = unit.id,
+                    count = count,
+                    prefix = prefix
+                )
+                bulkAddForUnit = null
+            }
+        )
+    }
+
+    editingLecture?.let { lec ->
+        LectureEditorDialog(
+            existing = lec,
+            suggestedTitle = lec.title,
+            onDismiss = { editingLecture = null },
+            onSave = { title, desc, dur ->
+                viewModel.addOrUpdateUnitLecture(
+                    existing = lec,
+                    subjectId = lec.subjectId,
+                    unitId = lec.unitId,
+                    title = title,
+                    description = desc,
+                    durationLabel = dur
+                )
                 editingLecture = null
             },
-            onDelete = editingLecture?.let { lec ->
-                {
-                    editingLecture = null
-                    confirmDeleteTitle = "Delete lecture '${lec.title}'?"
-                    confirmDeleteAction = { viewModel.deleteLecture(lec) }
-                }
+            onDelete = {
+                viewModel.deleteLecture(lec)
+                editingLecture = null
             },
-            onMoveUp = editingLecture?.let { lec -> { viewModel.moveLecture(lec.chapterId, lec.id, -1) } },
-            onMoveDown = editingLecture?.let { lec -> { viewModel.moveLecture(lec.chapterId, lec.id, 1) } }
+            onMoveUp = {
+                viewModel.moveUnitLecture(lec.unitId, lec.id, -1)
+                editingLecture = null
+            },
+            onMoveDown = {
+                viewModel.moveUnitLecture(lec.unitId, lec.id, 1)
+                editingLecture = null
+            }
         )
     }
 
-    revisionLectureTarget?.let { lec ->
+    scheduleRevisionLecture?.let { lec ->
         ScheduleRevisionDialog(
-            lectureTitle = lec.title,
-            onDismiss = { revisionLectureTarget = null },
-            onConfirm = { dateIso, notes ->
-                viewModel.scheduleRevision(null, lec, dateIso, notes)
-                revisionLectureTarget = null
+            lecture = lec,
+            onDismiss = { scheduleRevisionLecture = null },
+            onConfirm = { date, notes ->
+                viewModel.scheduleRevision(lecture = lec, scheduledDate = date, notes = notes)
+                scheduleRevisionLecture = null
             }
         )
     }
 
-    pdfDraftReview?.let { draft ->
-        PdfSyllabusReviewDialog(
-            draft = draft,
-            onDismiss = { pdfDraftReview = null },
-            onConfirmImport = { editedDraft, priority ->
-                viewModel.confirmImportSyllabusDraft(editedDraft, priority)
-                pdfDraftReview = null
-            }
-        )
-    }
-
-    if (confirmDeleteTitle != null && confirmDeleteAction != null) {
+    confirmDeleteSubject?.let { sub ->
         AlertDialog(
-            onDismissRequest = {
-                confirmDeleteTitle = null
-                confirmDeleteAction = null
-            },
-            title = { Text("Confirm Deletion") },
-            text = { Text(confirmDeleteTitle!!) },
+            onDismissRequest = { confirmDeleteSubject = null },
+            title = { Text("Delete Subject") },
+            text = { Text("Remove '${sub.name}' along with all its units and lectures?") },
             confirmButton = {
                 Button(
                     onClick = {
-                        confirmDeleteAction?.invoke()
-                        confirmDeleteTitle = null
-                        confirmDeleteAction = null
+                        viewModel.deleteSubject(sub)
+                        if (selectedSubjectId == sub.id) onSelectSubject(null)
+                        confirmDeleteSubject = null
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = CoralDanger)
-                ) {
-                    Text("Delete")
-                }
+                ) { Text("Delete") }
             },
-            dismissButton = {
-                TextButton(onClick = {
-                    confirmDeleteTitle = null
-                    confirmDeleteAction = null
-                }) { Text("Cancel") }
+            dismissButton = { TextButton(onClick = { confirmDeleteSubject = null }) { Text("Cancel") } }
+        )
+    }
+
+    confirmDeleteUnit?.let { unit ->
+        AlertDialog(
+            onDismissRequest = { confirmDeleteUnit = null },
+            title = { Text("Delete Unit") },
+            text = { Text("Remove '${unit.title}' and all its lectures?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.deleteUnit(unit)
+                        confirmDeleteUnit = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = CoralDanger)
+                ) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { confirmDeleteUnit = null }) { Text("Cancel") } }
+        )
+    }
+
+    parsedDraft?.let { draft ->
+        PdfSyllabusReviewDialog(
+            draft = draft,
+            onDismiss = { parsedDraft = null },
+            onConfirm = { editedDraft, prio ->
+                viewModel.confirmImportSyllabusDraft(editedDraft, prio)
+                parsedDraft = null
             }
         )
     }
 }
 
 @Composable
-private fun SubjectEditorDialog(
-    existing: SubjectEntity?,
-    onDismiss: () -> Unit,
-    onSave: (String, String, SubjectPriority, String, String) -> Unit
+private fun SubjectsOverviewArea(
+    state: StudyFlowUiState,
+    searchQuery: String,
+    onSearchChange: (String) -> Unit,
+    filter: LectureFilter,
+    onFilterChange: (LectureFilter) -> Unit,
+    isParsingPdf: Boolean,
+    onAddSubject: () -> Unit,
+    onImportPdf: () -> Unit,
+    onOpenSubject: (SubjectEntity) -> Unit,
+    onEditSubject: (SubjectEntity) -> Unit,
+    onDeleteSubject: (SubjectEntity) -> Unit,
+    onMoveSubject: (String, Int) -> Unit
 ) {
-    var name by remember { mutableStateOf(existing?.name ?: "") }
-    var code by remember { mutableStateOf(existing?.code ?: "") }
-    var priority by remember { mutableStateOf(SubjectPriority.fromRaw(existing?.priority)) }
-    var colorHex by remember { mutableStateOf(existing?.colorHex ?: SubjectPalette.first()) }
-    var examDate by remember { mutableStateOf(existing?.examDate ?: "") }
+    val unitsBySubject = remember(state.units) { state.units.groupBy { it.subjectId } }
+    val lecturesBySubject = remember(state.lectures) { state.lectures.groupBy { it.subjectId } }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "New Subject" else "Edit Subject") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Subject Name *") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("subject_name_input")
-                )
-                OutlinedTextField(
-                    value = code,
-                    onValueChange = { code = it },
-                    label = { Text("Course Code (optional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = examDate,
-                    onValueChange = { examDate = it },
-                    label = { Text("Subject Exam Date (YYYY-MM-DD, optional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Text("Priority", style = MaterialTheme.typography.labelLarge, color = TextSecondary)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SubjectPriority.entries.forEach { p ->
-                        FilterChip(
-                            selected = priority == p,
-                            onClick = { priority = p },
-                            label = { Text(p.label) }
-                        )
-                    }
-                }
-                Text("Accent Color", style = MaterialTheme.typography.labelLarge, color = TextSecondary)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SubjectPalette.forEach { hex ->
-                        val c = parseColorSafe(hex)
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(c)
-                                .clickable { colorHex = hex },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (colorHex == hex) {
-                                Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
-                            }
-                        }
-                    }
-                }
+    val queryLower = searchQuery.trim().lowercase()
+    val filteredSubjects = remember(state.subjects, unitsBySubject, lecturesBySubject, queryLower, filter) {
+        state.subjects.filter { sub ->
+            val subUnits = unitsBySubject[sub.id].orEmpty()
+            val subLectures = lecturesBySubject[sub.id].orEmpty()
+            val matchesQuery = queryLower.isBlank() ||
+                sub.name.lowercase().contains(queryLower) ||
+                sub.code.lowercase().contains(queryLower) ||
+                subUnits.any { it.title.lowercase().contains(queryLower) } ||
+                subLectures.any { it.title.lowercase().contains(queryLower) }
+            val matchesFilter = when (filter) {
+                LectureFilter.ALL -> true
+                LectureFilter.PENDING -> subLectures.isEmpty() || subLectures.any { !it.completed }
+                LectureFilter.COMPLETED -> subLectures.isNotEmpty() && subLectures.all { it.completed }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSave(name, code, priority, colorHex, examDate) },
-                enabled = name.isNotBlank(),
-                modifier = Modifier.testTag("save_subject_button")
-            ) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
-}
-
-@Composable
-private fun SimpleTitleDialog(
-    dialogTitle: String,
-    label: String,
-    initialValue: String,
-    onDismiss: () -> Unit,
-    onSave: (String) -> Unit
-) {
-    var title by remember { mutableStateOf(initialValue) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(dialogTitle) },
-        text = {
-            OutlinedTextField(
-                value = title,
-                onValueChange = { title = it },
-                label = { Text(label) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        confirmButton = {
-            Button(onClick = { onSave(title) }, enabled = title.isNotBlank()) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
-}
-
-@Composable
-private fun LectureEditorDialog(
-    existing: LectureEntity?,
-    onDismiss: () -> Unit,
-    onSave: (String, String, String) -> Unit,
-    onDelete: (() -> Unit)? = null,
-    onMoveUp: (() -> Unit)? = null,
-    onMoveDown: (() -> Unit)? = null
-) {
-    var title by remember { mutableStateOf(existing?.title ?: "") }
-    var description by remember { mutableStateOf(existing?.description ?: "") }
-    var durationLabel by remember { mutableStateOf(existing?.durationLabel ?: "") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "Add Lecture" else "Edit Lecture") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text("Lecture Title *") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text("Description (optional)") },
-                    maxLines = 3,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = durationLabel,
-                    onValueChange = { durationLabel = it },
-                    label = { Text("Reference Duration (e.g. 45m, reference only)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (existing != null) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row {
-                            onMoveUp?.let {
-                                TextButton(onClick = it) { Text("Move Up") }
-                            }
-                            onMoveDown?.let {
-                                TextButton(onClick = it) { Text("Move Down") }
-                            }
-                        }
-                        onDelete?.let {
-                            TextButton(onClick = it, colors = ButtonDefaults.textButtonColors(contentColor = CoralDanger)) {
-                                Text("Delete")
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = { onSave(title, description, durationLabel) }, enabled = title.isNotBlank()) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
-}
-
-@Composable
-private fun ScheduleRevisionDialog(
-    lectureTitle: String,
-    onDismiss: () -> Unit,
-    onConfirm: (String, String) -> Unit
-) {
-    var dateIso by remember { mutableStateOf(DateUtils.addDays(DateUtils.todayIso(), 1)) }
-    var notes by remember { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Schedule Manual Revision") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(lectureTitle, style = MaterialTheme.typography.titleSmall, color = ElectricBlueBright)
-                OutlinedTextField(
-                    value = dateIso,
-                    onValueChange = { dateIso = it },
-                    label = { Text("Revision Date (YYYY-MM-DD)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Tomorrow" to 1, "+3 Days" to 3, "+7 Days" to 7).forEach { (lbl, offset) ->
-                        AssistChip(
-                            onClick = { dateIso = DateUtils.addDays(DateUtils.todayIso(), offset) },
-                            label = { Text(lbl) }
-                        )
-                    }
-                }
-                OutlinedTextField(
-                    value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text("Focus Notes (optional)") },
-                    maxLines = 3,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(onClick = { onConfirm(dateIso, notes) }) { Text("Schedule") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
-}
-
-@Composable
-private fun PdfSyllabusReviewDialog(
-    draft: ParsedSyllabusDraft,
-    onDismiss: () -> Unit,
-    onConfirmImport: (ParsedSyllabusDraft, SubjectPriority) -> Unit
-) {
-    var subjectName by remember { mutableStateOf(draft.subjectName) }
-    var subjectCode by remember { mutableStateOf(draft.subjectCode) }
-    var priority by remember { mutableStateOf(SubjectPriority.MEDIUM) }
-    var editableOutline by remember {
-        mutableStateOf(
-            buildString {
-                draft.units.forEach { u ->
-                    appendLine("UNIT: ${u.title}")
-                    u.chapters.forEach { c ->
-                        appendLine("CHAPTER: ${c.title}")
-                        c.lectures.forEach { l -> appendLine("- $l") }
-                    }
-                }
-            }.trim()
-        )
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Review Extracted PDF Syllabus") },
-        text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                if (draft.warnings.isNotEmpty()) {
-                    Surface(
-                        color = AmberWarning.copy(alpha = 0.14f),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text(
-                            text = draft.warnings.joinToString("\n"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = AmberWarning,
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
-                }
-                Text(
-                    text = "Verify and edit the extracted hierarchy below before saving. Nothing is imported until you confirm.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary
-                )
-                OutlinedTextField(
-                    value = subjectName,
-                    onValueChange = { subjectName = it },
-                    label = { Text("Subject Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = subjectCode,
-                    onValueChange = { subjectCode = it },
-                    label = { Text("Course Code (optional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SubjectPriority.entries.forEach { p ->
-                        FilterChip(selected = priority == p, onClick = { priority = p }, label = { Text(p.label) })
-                    }
-                }
-                OutlinedTextField(
-                    value = editableOutline,
-                    onValueChange = { editableOutline = it },
-                    label = { Text("Editable Outline (UNIT: / CHAPTER: / - Lecture)") },
-                    minLines = 8,
-                    maxLines = 14,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val reparsed = parseEditedOutline(subjectName, subjectCode, editableOutline)
-                    onConfirmImport(reparsed, priority)
-                },
-                enabled = subjectName.isNotBlank()
-            ) { Text("Confirm & Import") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
-}
-
-private fun parseEditedOutline(subjectName: String, subjectCode: String, text: String): ParsedSyllabusDraft {
-    data class MChap(val title: String, val lectures: MutableList<String> = mutableListOf())
-    data class MUnit(val title: String, val chapters: MutableList<MChap> = mutableListOf())
-
-    val units = mutableListOf<MUnit>()
-    var curUnit: MUnit? = null
-    var curChap: MChap? = null
-
-    text.lines().map { it.trim() }.filter { it.isNotBlank() }.forEach { line ->
-        when {
-            line.startsWith("UNIT:", ignoreCase = true) -> {
-                curUnit = MUnit(line.substringAfter(":").trim().ifBlank { "Unit ${units.size + 1}" })
-                units += curUnit!!
-                curChap = null
-            }
-            line.startsWith("CHAPTER:", ignoreCase = true) -> {
-                if (curUnit == null) {
-                    curUnit = MUnit("Unit 1")
-                    units += curUnit!!
-                }
-                curChap = MChap(line.substringAfter(":").trim().ifBlank { "Chapter 1" })
-                curUnit!!.chapters += curChap!!
-            }
-            else -> {
-                if (curUnit == null) {
-                    curUnit = MUnit("Unit 1")
-                    units += curUnit!!
-                }
-                if (curChap == null) {
-                    curChap = MChap("Chapter 1")
-                    curUnit!!.chapters += curChap!!
-                }
-                val clean = line.removePrefix("-").removePrefix("•").trim()
-                if (clean.isNotBlank()) curChap!!.lectures += clean
-            }
+            matchesQuery && matchesFilter
         }
     }
 
-    val finalUnits = units.map { u ->
-        DraftUnit(
-            title = u.title,
-            chapters = u.chapters.ifEmpty { listOf(MChap("Chapter 1", mutableListOf("Lecture 1"))) }
-                .map { c -> DraftChapter(c.title, c.lectures.ifEmpty { listOf("Lecture 1") }) }
-        )
-    }.ifEmpty {
-        listOf(DraftUnit("Unit 1", listOf(DraftChapter("Chapter 1", listOf("Lecture 1")))))
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("syllabus_screen_list"),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // Header & Actions
+        item {
+            StudyFlowGlassCard(glowAccent = true, cornerRadius = 24.dp) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Subjects & Syllabus",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "${state.totalSubjects} Subjects • ${state.totalUnits} Units • ${state.completedLectures}/${state.totalLectures} Lectures",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f)
+                    ) {
+                        Text(
+                            text = "${state.overallProgressPercent}%",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = MonoFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(
+                        onClick = onAddSubject,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("add_subject_button")
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Add Subject")
+                    }
+                    OutlinedButton(
+                        onClick = onImportPdf,
+                        enabled = !isParsingPdf,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("import_pdf_button")
+                    ) {
+                        if (isParsingPdf) {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Parsing...")
+                        } else {
+                            Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Import PDF")
+                        }
+                    }
+                }
+            }
+        }
+
+        // Search + Filter
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchChange,
+                    placeholder = { Text("Search subjects, units, lectures...") },
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "Search syllabus") },
+                    trailingIcon = {
+                        if (searchQuery.isNotBlank()) {
+                            IconButton(onClick = { onSearchChange("") }) {
+                                Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("syllabus_search_input")
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LectureFilter.entries.forEach { f ->
+                        FilterChip(
+                            selected = filter == f,
+                            onClick = { onFilterChange(f) },
+                            label = { Text(f.label) },
+                            modifier = Modifier.testTag("filter_${f.name.lowercase()}")
+                        )
+                    }
+                }
+            }
+        }
+
+        if (filteredSubjects.isEmpty()) {
+            item {
+                StudyFlowEmptyState(
+                    icon = Icons.Rounded.AutoStories,
+                    title = if (state.subjects.isEmpty()) "Create Your First Subject" else "No Matching Subjects",
+                    subtitle = if (state.subjects.isEmpty()) {
+                        "Add a colorful subject card, then organize it cleanly into Units and auto-numbered Unit Lectures."
+                    } else {
+                        "Try clearing your search or switching the filter."
+                    },
+                    actionLabel = if (state.subjects.isEmpty()) "Add First Subject" else null,
+                    onAction = if (state.subjects.isEmpty()) onAddSubject else null
+                )
+            }
+        } else {
+            itemsIndexed(filteredSubjects, key = { _, s -> s.id }) { idx, subject ->
+                val subUnits = unitsBySubject[subject.id].orEmpty()
+                val subLectures = lecturesBySubject[subject.id].orEmpty()
+                val done = subLectures.count { it.completed }
+                val total = subLectures.size
+                val pct = if (total == 0) 0 else ((done * 100f) / total).toInt().coerceIn(0, 100)
+
+                StaggeredEntrance(idx) {
+                    VibrantSubjectCard(
+                        subject = subject,
+                        unitCount = subUnits.size,
+                        completedLectures = done,
+                        totalLectures = total,
+                        progressPercent = pct,
+                        canMoveUp = idx > 0,
+                        canMoveDown = idx < filteredSubjects.lastIndex,
+                        onOpen = { onOpenSubject(subject) },
+                        onEdit = { onEditSubject(subject) },
+                        onDelete = { onDeleteSubject(subject) },
+                        onMoveUp = { onMoveSubject(subject.id, -1) },
+                        onMoveDown = { onMoveSubject(subject.id, 1) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VibrantSubjectCard(
+    subject: SubjectEntity,
+    unitCount: Int,
+    completedLectures: Int,
+    totalLectures: Int,
+    progressPercent: Int,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onOpen: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit
+) {
+    val (gradStart, gradEnd) = remember(subject.colorHex) { subjectGradientFor(subject.colorHex) }
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    Surface(
+        onClick = onOpen,
+        shape = RoundedCornerShape(24.dp),
+        color = Color.Transparent,
+        shadowElevation = 8.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("subject_card_${subject.id}")
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(gradStart, gradEnd),
+                        start = Offset(0f, 0f),
+                        end = Offset(900f, 420f)
+                    )
+                )
+                .border(
+                    width = 1.dp,
+                    brush = Brush.linearGradient(
+                        listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0.08f))
+                    ),
+                    shape = RoundedCornerShape(24.dp)
+                )
+        ) {
+            // Subtle glossy radial highlight in top-right
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(Color.White.copy(alpha = 0.18f), Color.Transparent),
+                            center = Offset(720f, 60f),
+                            radius = 480f
+                        )
+                    )
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (subject.code.isNotBlank()) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color.Black.copy(alpha = 0.24f)
+                                ) {
+                                    Text(
+                                        text = subject.code.uppercase(),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = MonoFontFamily,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color.White.copy(alpha = 0.20f)
+                            ) {
+                                Text(
+                                    text = SubjectPriority.fromRaw(subject.priority).label.uppercase(),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = MonoFontFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = subject.name,
+                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                            color = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color.Black.copy(alpha = 0.26f)
+                        ) {
+                            Text(
+                                text = "$progressPercent%",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = MonoFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                        Box {
+                            IconButton(
+                                onClick = { menuExpanded = true },
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .testTag("subject_menu_${subject.id}")
+                            ) {
+                                Icon(Icons.Rounded.MoreVert, contentDescription = "Subject options", tint = Color.White)
+                            }
+                            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Edit Subject & Color") },
+                                    leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
+                                    onClick = { menuExpanded = false; onEdit() }
+                                )
+                                if (canMoveUp) {
+                                    DropdownMenuItem(
+                                        text = { Text("Move Up") },
+                                        leadingIcon = { Icon(Icons.Rounded.ArrowUpward, contentDescription = null) },
+                                        onClick = { menuExpanded = false; onMoveUp() }
+                                    )
+                                }
+                                if (canMoveDown) {
+                                    DropdownMenuItem(
+                                        text = { Text("Move Down") },
+                                        leadingIcon = { Icon(Icons.Rounded.ArrowDownward, contentDescription = null) },
+                                        onClick = { menuExpanded = false; onMoveDown() }
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text("Delete Subject", color = CoralDanger) },
+                                    leadingIcon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = CoralDanger) },
+                                    onClick = { menuExpanded = false; onDelete() }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // White translucent progress bar
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.Black.copy(alpha = 0.22f))
+                ) {
+                    if (progressPercent > 0) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth((progressPercent / 100f).coerceIn(0.04f, 1f))
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.White)
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "$unitCount ${if (unitCount == 1) "Unit" else "Units"} • $completedLectures/$totalLectures Lectures",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color.White.copy(alpha = 0.94f)
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "Open",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = Color.White
+                        )
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = "Open ${subject.name}",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubjectDetailWorkspace(
+    subject: SubjectEntity,
+    state: StudyFlowUiState,
+    searchQuery: String,
+    onSearchChange: (String) -> Unit,
+    filter: LectureFilter,
+    onFilterChange: (LectureFilter) -> Unit,
+    onBack: () -> Unit,
+    onEditSubject: () -> Unit,
+    onAddUnit: () -> Unit,
+    onEditUnit: (UnitEntity) -> Unit,
+    onDeleteUnit: (UnitEntity) -> Unit,
+    onAddLecture: (UnitEntity) -> Unit,
+    onBulkAddLectures: (UnitEntity) -> Unit,
+    onEditLecture: (LectureEntity) -> Unit,
+    onToggleLecture: (LectureEntity, Boolean) -> Unit,
+    onToggleBookmark: (LectureEntity) -> Unit,
+    onScheduleRevision: (LectureEntity) -> Unit
+) {
+    val (gradStart, gradEnd) = remember(subject.colorHex) { subjectGradientFor(subject.colorHex) }
+    val expandedUnits = remember(subject.id) { mutableStateMapOf<String, Boolean>() }
+    val bookmarkedLectureIds = remember(state.bookmarks) { state.bookmarks.map { it.lectureId }.toSet() }
+
+    val subjectUnits = remember(state.units, subject.id) {
+        state.units.filter { it.subjectId == subject.id }.sortedWith(compareBy<UnitEntity> { it.sortOrder }.thenBy { it.createdAt })
+    }
+    val subjectLectures = remember(state.lectures, subject.id) {
+        state.lectures.filter { it.subjectId == subject.id }
+    }
+    val lecturesByUnit = remember(subjectLectures) {
+        subjectLectures
+            .sortedWith(compareBy<LectureEntity> { it.sortOrder }.thenBy { it.createdAt })
+            .groupBy { it.unitId }
     }
 
-    return ParsedSyllabusDraft(subjectName, subjectCode, finalUnits, text)
+    val totalDone = subjectLectures.count { it.completed }
+    val totalCount = subjectLectures.size
+    val subjectPct = if (totalCount == 0) 0 else ((totalDone * 100f) / totalCount).toInt().coerceIn(0, 100)
+    val queryLower = searchQuery.trim().lowercase()
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("subject_detail_list"),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // Full-Color Gradient Subject Header
+        item {
+            Surface(
+                shape = RoundedCornerShape(26.dp),
+                color = Color.Transparent,
+                shadowElevation = 10.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("subject_gradient_header")
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(gradStart, gradEnd),
+                                start = Offset(0f, 0f),
+                                end = Offset(920f, 520f)
+                            )
+                        )
+                        .border(
+                            1.dp,
+                            Color.White.copy(alpha = 0.35f),
+                            RoundedCornerShape(26.dp)
+                        )
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(Color.White.copy(alpha = 0.22f), Color.Transparent),
+                                    center = Offset(780f, 80f),
+                                    radius = 520f
+                                )
+                            )
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                onClick = onBack,
+                                shape = CircleShape,
+                                color = Color.Black.copy(alpha = 0.26f),
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .testTag("subject_detail_back_button")
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.AutoMirrored.Rounded.ArrowBack,
+                                        contentDescription = "Back to subjects",
+                                        tint = Color.White
+                                    )
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (subject.code.isNotBlank()) {
+                                    Surface(shape = RoundedCornerShape(10.dp), color = Color.Black.copy(alpha = 0.24f)) {
+                                        Text(
+                                            text = subject.code.uppercase(),
+                                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = MonoFontFamily),
+                                            color = Color.White,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    onClick = onEditSubject,
+                                    shape = CircleShape,
+                                    color = Color.Black.copy(alpha = 0.26f),
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .testTag("edit_opened_subject_button")
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            Icons.Rounded.Palette,
+                                            contentDescription = "Edit subject and color",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = subject.name,
+                                style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
+                                color = Color.White
+                            )
+                            Text(
+                                text = buildString {
+                                    append("${subjectUnits.size} ${if (subjectUnits.size == 1) "Unit" else "Units"}")
+                                    append(" • $totalDone/$totalCount Lectures ($subjectPct%)")
+                                    if (subject.examDate.isNotBlank()) append(" • Exam ${subject.examDate}")
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color.White.copy(alpha = 0.92f)
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(9.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.Black.copy(alpha = 0.24f))
+                        ) {
+                            if (subjectPct > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .fillMaxWidth((subjectPct / 100f).coerceIn(0.04f, 1f))
+                                        .clip(RoundedCornerShape(50))
+                                        .background(Color.White)
+                                )
+                            }
+                        }
+
+                        Button(
+                            onClick = onAddUnit,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color.White,
+                                contentColor = gradStart
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("add_unit_header_button")
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Add Unit",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // In-Subject Search & Filter
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchChange,
+                    placeholder = { Text("Filter units or lectures in ${subject.name}...") },
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "Filter lectures") },
+                    trailingIcon = {
+                        if (searchQuery.isNotBlank()) {
+                            IconButton(onClick = { onSearchChange("") }) {
+                                Icon(Icons.Rounded.Close, contentDescription = "Clear filter")
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LectureFilter.entries.forEach { f ->
+                        FilterChip(
+                            selected = filter == f,
+                            onClick = { onFilterChange(f) },
+                            label = { Text(f.label) }
+                        )
+                    }
+                }
+            }
+        }
+
+        if (subjectUnits.isEmpty()) {
+            item {
+                StudyFlowEmptyState(
+                    icon = Icons.Rounded.Layers,
+                    title = "No Units in ${subject.name}",
+                    subtitle = "Add your first unit (e.g., Unit 1), then add single or bulk auto-numbered lectures directly inside it.",
+                    actionLabel = "Add Unit 1",
+                    onAction = onAddUnit
+                )
+            }
+        } else {
+            itemsIndexed(subjectUnits, key = { _, u -> u.id }) { unitIdx, unit ->
+                val allUnitLectures = lecturesByUnit[unit.id].orEmpty()
+                val unitMatchesQuery = queryLower.isNotBlank() && unit.title.lowercase().contains(queryLower)
+                val visibleLectures = allUnitLectures.filter { lec ->
+                    val matchFilter = when (filter) {
+                        LectureFilter.ALL -> true
+                        LectureFilter.PENDING -> !lec.completed
+                        LectureFilter.COMPLETED -> lec.completed
+                    }
+                    val matchQ = queryLower.isBlank() || unitMatchesQuery || lec.title.lowercase().contains(queryLower)
+                    matchFilter && matchQ
+                }
+                val unitDone = allUnitLectures.count { it.completed }
+                val unitTotal = allUnitLectures.size
+                val unitPct = if (unitTotal == 0) 0 else ((unitDone * 100f) / unitTotal).toInt().coerceIn(0, 100)
+                val isExpanded = expandedUnits[unit.id] ?: true
+
+                if (queryLower.isBlank() || unitMatchesQuery || visibleLectures.isNotEmpty()) {
+                    SubjectTintedUnitCard(
+                        unitNumber = unitIdx + 1,
+                        unit = unit,
+                        gradStart = gradStart,
+                        gradEnd = gradEnd,
+                        allUnitLectures = allUnitLectures,
+                        visibleLectures = visibleLectures,
+                        doneCount = unitDone,
+                        totalCount = unitTotal,
+                        progressPercent = unitPct,
+                        isExpanded = isExpanded,
+                        bookmarkedLectureIds = bookmarkedLectureIds,
+                        onToggleExpand = { expandedUnits[unit.id] = !isExpanded },
+                        onEditUnit = { onEditUnit(unit) },
+                        onDeleteUnit = { onDeleteUnit(unit) },
+                        onAddLecture = { onAddLecture(unit) },
+                        onBulkAddLectures = { onBulkAddLectures(unit) },
+                        onToggleLecture = onToggleLecture,
+                        onToggleBookmark = onToggleBookmark,
+                        onScheduleRevision = onScheduleRevision,
+                        onEditLecture = onEditLecture
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubjectTintedUnitCard(
+    unitNumber: Int,
+    unit: UnitEntity,
+    gradStart: Color,
+    gradEnd: Color,
+    allUnitLectures: List<LectureEntity>,
+    visibleLectures: List<LectureEntity>,
+    doneCount: Int,
+    totalCount: Int,
+    progressPercent: Int,
+    isExpanded: Boolean,
+    bookmarkedLectureIds: Set<String>,
+    onToggleExpand: () -> Unit,
+    onEditUnit: () -> Unit,
+    onDeleteUnit: () -> Unit,
+    onAddLecture: () -> Unit,
+    onBulkAddLectures: () -> Unit,
+    onToggleLecture: (LectureEntity, Boolean) -> Unit,
+    onToggleBookmark: (LectureEntity) -> Unit,
+    onScheduleRevision: (LectureEntity) -> Unit,
+    onEditLecture: (LectureEntity) -> Unit
+) {
+    val ext = LocalStudyFlowColors.current
+    val indexLookup = remember(allUnitLectures) {
+        allUnitLectures.mapIndexed { idx, lec -> lec.id to (idx + 1) }.toMap()
+    }
+
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = ext.cardSurface,
+        border = BorderStroke(
+            width = 1.2.dp,
+            brush = Brush.linearGradient(listOf(gradStart.copy(alpha = 0.65f), gradEnd.copy(alpha = 0.35f)))
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("unit_card_${unit.id}")
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Vibrant top gradient accent strip
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(5.dp)
+                    .background(Brush.horizontalGradient(listOf(gradStart, gradEnd)))
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(gradStart.copy(alpha = 0.14f), Color.Transparent)
+                        )
+                    )
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // Unit header row
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(onClick = onToggleExpand),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(Brush.linearGradient(listOf(gradStart, gradEnd))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "U$unitNumber",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = MonoFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = Color.White
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = unit.title,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "$doneCount/$totalCount lectures completed ($progressPercent%)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = onEditUnit, modifier = Modifier.size(40.dp)) {
+                        Icon(
+                            Icons.Rounded.Edit,
+                            contentDescription = "Edit unit",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    IconButton(onClick = onDeleteUnit, modifier = Modifier.size(40.dp)) {
+                        Icon(
+                            Icons.Rounded.DeleteOutline,
+                            contentDescription = "Delete unit",
+                            tint = CoralDanger,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Icon(
+                        imageVector = if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = if (isExpanded) "Collapse unit" else "Expand unit",
+                        tint = gradEnd
+                    )
+                }
+
+                // Unit progress bar in subject gradient
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(ext.cardBorder.copy(alpha = 0.55f))
+                ) {
+                    if (progressPercent > 0) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth((progressPercent / 100f).coerceIn(0.04f, 1f))
+                                .clip(RoundedCornerShape(50))
+                                .background(Brush.horizontalGradient(listOf(gradStart, gradEnd)))
+                        )
+                    }
+                }
+
+                // Prominent Direct Action Row: + Lecture & + Bulk Add
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        onClick = onAddLecture,
+                        shape = RoundedCornerShape(12.dp),
+                        color = gradStart.copy(alpha = 0.22f),
+                        border = BorderStroke(1.dp, gradStart.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 44.dp)
+                            .testTag("unit_add_lecture_${unit.id}")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "Add Lecture",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = Color.White,
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    Surface(
+                        onClick = onBulkAddLectures,
+                        shape = RoundedCornerShape(12.dp),
+                        color = gradEnd.copy(alpha = 0.20f),
+                        border = BorderStroke(1.dp, gradEnd.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 44.dp)
+                            .testTag("unit_bulk_add_${unit.id}")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.LibraryAdd, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "Bulk Add",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = Color.White,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+
+                // Auto-Numbered Unit Lectures List
+                AnimatedVisibility(visible = isExpanded) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (visibleLectures.isEmpty()) {
+                            Text(
+                                text = if (totalCount == 0) {
+                                    "No lectures yet. Tap 'Add Lecture' or 'Bulk Add' above."
+                                } else {
+                                    "No lectures match the active filter."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 6.dp)
+                            )
+                        } else {
+                            visibleLectures.forEach { lec ->
+                                val number = indexLookup[lec.id] ?: 1
+                                val isBookmarked = lec.id in bookmarkedLectureIds
+                                UnitLectureRow(
+                                    lectureNumber = number,
+                                    lecture = lec,
+                                    gradStart = gradStart,
+                                    gradEnd = gradEnd,
+                                    isBookmarked = isBookmarked,
+                                    onToggleComplete = { onToggleLecture(lec, it) },
+                                    onToggleBookmark = { onToggleBookmark(lec) },
+                                    onScheduleRevision = { onScheduleRevision(lec) },
+                                    onEdit = { onEditLecture(lec) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UnitLectureRow(
+    lectureNumber: Int,
+    lecture: LectureEntity,
+    gradStart: Color,
+    gradEnd: Color,
+    isBookmarked: Boolean,
+    onToggleComplete: (Boolean) -> Unit,
+    onToggleBookmark: () -> Unit,
+    onScheduleRevision: () -> Unit,
+    onEdit: () -> Unit
+) {
+    val ext = LocalStudyFlowColors.current
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (lecture.completed) ext.cardElevated.copy(alpha = 0.55f) else ext.cardElevated,
+        border = BorderStroke(
+            1.dp,
+            if (lecture.completed) EmeraldSuccess.copy(alpha = 0.35f) else ext.cardBorder.copy(alpha = 0.7f)
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("lecture_row_${lecture.id}")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AnimatedLectureCheckbox(
+                checked = lecture.completed,
+                onCheckedChange = onToggleComplete,
+                testTag = "syllabus_lecture_check_${lecture.id}"
+            )
+
+            // Auto-number badge in subject gradient
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (lecture.completed) {
+                            Brush.linearGradient(listOf(EmeraldSuccess, EmeraldSuccess))
+                        } else {
+                            Brush.linearGradient(listOf(gradStart, gradEnd))
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "$lectureNumber",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = MonoFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp
+                    ),
+                    color = if (lecture.completed) Color(0xFF002018) else Color.White
+                )
+            }
+
+            Spacer(Modifier.width(10.dp))
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(onClick = onEdit)
+                    .padding(vertical = 6.dp)
+            ) {
+                Text(
+                    text = lecture.title,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        textDecoration = if (lecture.completed) TextDecoration.LineThrough else TextDecoration.None
+                    ),
+                    color = if (lecture.completed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onBackground,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (lecture.durationLabel.isNotBlank() || lecture.description.isNotBlank()) {
+                    Text(
+                        text = listOfNotNull(
+                            lecture.durationLabel.takeIf { it.isNotBlank() }?.let { "Ref $it" },
+                            lecture.description.takeIf { it.isNotBlank() }
+                        ).joinToString(" • "),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            IconButton(onClick = onToggleBookmark, modifier = Modifier.size(38.dp)) {
+                Icon(
+                    imageVector = if (isBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                    contentDescription = "Bookmark lecture",
+                    tint = if (isBookmarked) AmberWarning else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            IconButton(onClick = onScheduleRevision, modifier = Modifier.size(38.dp)) {
+                Icon(
+                    imageVector = Icons.Rounded.HistoryEdu,
+                    contentDescription = "Schedule revision",
+                    tint = gradEnd,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
 }

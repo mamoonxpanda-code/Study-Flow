@@ -288,6 +288,14 @@ class StudyFlowRepository(
         recordTodayAnalyticsSnapshot(lecture.userId, lecture.semesterId)
     }
 
+    suspend fun saveLectures(lectures: List<LectureEntity>) {
+        if (lectures.isEmpty()) return
+        val now = System.currentTimeMillis()
+        db.syllabusDao().upsertLectures(lectures.map { it.copy(updatedAt = now, synced = true) })
+        val first = lectures.first()
+        recordTodayAnalyticsSnapshot(first.userId, first.semesterId)
+    }
+
     suspend fun deleteLecture(userId: String, semesterId: String, lectureId: String) {
         db.syllabusDao().deleteLecture(lectureId, userId)
         db.notesBookmarksDao().deleteBookmarkByLecture(lectureId, userId)

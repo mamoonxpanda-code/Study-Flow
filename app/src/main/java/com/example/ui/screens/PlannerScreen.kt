@@ -264,7 +264,7 @@ fun PlannerScreen(
                 items(todayItems, key = { it.id }) { planned ->
                     val lec = lectureMap[planned.lectureId]
                     val sub = subjectMap[planned.subjectId]
-                    val subColor = parseColorSafe(sub?.colorHex ?: "#00A3FF")
+                    val (subGradStart, subGradEnd) = subjectGradientFor(sub?.colorHex ?: SubjectPalette.first())
 
                     StudyFlowGlassCard(
                         glowAccent = planned.carriedOver && !planned.completed,
@@ -287,14 +287,14 @@ fun PlannerScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Box(
                                         modifier = Modifier
-                                            .size(8.dp)
+                                            .size(10.dp)
                                             .clip(CircleShape)
-                                            .background(subColor)
+                                            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(subGradStart, subGradEnd)))
                                     )
                                     Text(
                                         text = sub?.name ?: "Subject",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = subColor
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = subGradEnd
                                     )
                                     if (planned.carriedOver && !planned.completed) {
                                         Surface(
@@ -450,8 +450,8 @@ fun PlannerScreen(
         QuickSyllabusPlannerWizardDialog(
             initialEndDate = state.activeSemester?.targetEndDate ?: DateUtils.addDays(todayIso, 60),
             onDismiss = { showQuickSetupWizard = false },
-            onConfirm = { subjects, units, chapters, lectures, endDate, priority ->
-                viewModel.scaffoldAndPlanSyllabus(subjects, units, chapters, lectures, endDate, priority)
+            onConfirm = { subjects, units, lectures, endDate, priority ->
+                viewModel.scaffoldAndPlanSyllabus(subjects, units, lectures, endDate, priority)
                 showQuickSetupWizard = false
             }
         )
@@ -462,18 +462,16 @@ fun PlannerScreen(
 private fun QuickSyllabusPlannerWizardDialog(
     initialEndDate: String,
     onDismiss: () -> Unit,
-    onConfirm: (Int, Int, Int, Int, String, SubjectPriority) -> Unit
+    onConfirm: (Int, Int, Int, String, SubjectPriority) -> Unit
 ) {
     var subjects by remember { mutableStateOf("3") }
-    var units by remember { mutableStateOf("2") }
-    var chapters by remember { mutableStateOf("2") }
-    var lectures by remember { mutableStateOf("3") }
+    var units by remember { mutableStateOf("4") }
+    var lectures by remember { mutableStateOf("6") }
     var targetDate by remember { mutableStateOf(initialEndDate) }
     var priority by remember { mutableStateOf(SubjectPriority.MEDIUM) }
 
     val totalPreview = (subjects.toIntOrNull() ?: 0) *
         (units.toIntOrNull() ?: 0) *
-        (chapters.toIntOrNull() ?: 0) *
         (lectures.toIntOrNull() ?: 0)
 
     AlertDialog(
@@ -482,7 +480,7 @@ private fun QuickSyllabusPlannerWizardDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "Generate structured syllabus entries and compute your daily lecture schedule automatically.",
+                    "Generate colorful subjects with Units and auto-numbered Unit Lectures, then compute your daily schedule automatically.",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary
                 )
@@ -501,19 +499,10 @@ private fun QuickSyllabusPlannerWizardDialog(
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = chapters,
-                        onValueChange = { chapters = it.filter(Char::isDigit).take(2) },
-                        label = { Text("Chaps/Unit") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
                     OutlinedTextField(
                         value = lectures,
                         onValueChange = { lectures = it.filter(Char::isDigit).take(2) },
-                        label = { Text("Lecs/Chap") },
+                        label = { Text("Lecs/Unit") },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -531,7 +520,7 @@ private fun QuickSyllabusPlannerWizardDialog(
                     }
                 }
                 Text(
-                    text = "Will create $totalPreview editable lectures and calculate daily targets.",
+                    text = "Will create $totalPreview auto-numbered lectures and calculate daily targets.",
                     style = MaterialTheme.typography.labelMedium,
                     color = ElectricBlueBright
                 )
@@ -542,16 +531,16 @@ private fun QuickSyllabusPlannerWizardDialog(
                 onClick = {
                     onConfirm(
                         (subjects.toIntOrNull() ?: 1).coerceIn(1, 15),
-                        (units.toIntOrNull() ?: 1).coerceIn(1, 10),
-                        (chapters.toIntOrNull() ?: 1).coerceIn(1, 10),
-                        (lectures.toIntOrNull() ?: 1).coerceIn(1, 20),
+                        (units.toIntOrNull() ?: 1).coerceIn(1, 12),
+                        (lectures.toIntOrNull() ?: 1).coerceIn(1, 50),
                         targetDate,
                         priority
                     )
                 },
-                enabled = totalPreview in 1..400
+                enabled = totalPreview in 1..600
             ) { Text("Create & Plan") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }
+
